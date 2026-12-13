@@ -7,6 +7,7 @@ with Glfw.Input.Keys;
 with Glfw.Windows;
 
 with Guikit.Draw;
+with Guikit.Error_Log;
 with Guikit.Input.Pending;
 with Guikit.Item_Grid;
 with Guikit.Layout;
@@ -16,10 +17,15 @@ with Guikit.Utf8.Editing;
 with Guikit.Vulkan;
 with Guikit.Widgets;
 
+with Hostkit.Console;
+with Hostkit.Fs;
+
 with Search.Engine;
 with Search.Fonts;
+with Search.Messages;
 with Search.Queries;
 with Search.Types;
+with Search.Window_Icon;
 
 with Search_GUI;
 
@@ -274,6 +280,14 @@ procedure Search.Desktop is
    end Smoke_Passes;
 
 begin
+   --  A windowed program on Windows (linked for the GUI subsystem, so no
+   --  console window opens beside its own): its standard streams go to the
+   --  console of the shell that started it, if one did.
+   Hostkit.Console.Attach_To_Parent_Console;
+   --  What goes wrong is also written to search's log file: started from a
+   --  menu, the window has no visible standard error on Windows or macOS.
+   Guikit.Error_Log.Open (Hostkit.Fs.Log_Directory, "search");
+
    --  Load the fonts: guikit's chain (Guikit.Fonts) in the host's font folders
    --  (Search.Fonts). With no font there is nothing to draw text with: say so
    --  and fail, rather than vanish -- a --smoke run that exits 0 here would
@@ -282,7 +296,8 @@ begin
       Primary : constant String := Search.Fonts.Primary;
    begin
       if Primary = "" then
-         Ada.Text_IO.Put_Line (Ada.Text_IO.Standard_Error, "search-desktop: no usable font was found");
+         Ada.Text_IO.Put_Line (Ada.Text_IO.Standard_Error, Search.Messages.Text ("error.no_font"));
+         Guikit.Error_Log.Write (Search.Messages.Text ("log.no_font"));
          Ada.Command_Line.Set_Exit_Status (Ada.Command_Line.Failure);
          return;
       end if;
@@ -303,6 +318,7 @@ begin
    Glfw.Init;
    Guikit.Vulkan.Configure_Window_Hints;
    Glfw.Windows.Init (As_Window (Handle), Glfw.Size (900), Glfw.Size (560), "search");
+   Search.Window_Icon.Set (As_Window (Handle));
    Glfw.Windows.Enable_Callback (As_Window (Handle), Glfw.Windows.Callbacks.Char);
    Glfw.Windows.Enable_Callback (As_Window (Handle), Glfw.Windows.Callbacks.Key);
    Glfw.Windows.Show (As_Window (Handle));
@@ -383,4 +399,10 @@ begin
          end if;
       end;
    end loop;
+exception
+   --  A crash: written to the log, where a window started from a menu can
+   --  still be asked what happened, then raised on to end the program.
+   when Error : others =>
+      Guikit.Error_Log.Write_Exception (Error, Search.Messages.Text ("log.stopped"));
+      raise;
 end Search.Desktop;

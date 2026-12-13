@@ -36,6 +36,10 @@ regexp = "*"
 [[depends-on]]
 versionlib = "*"
 
+# imagelib draws search-desktop's window icon from its SVG.
+[[depends-on]]
+imagelib = "*"
+
 [[depends-on]]
 project_tools = "*"
 
@@ -72,6 +76,15 @@ zlib = { path = "../zlib" }
 [[pins]]
 cryptolib = { path = "../cryptolib" }
 
+[[pins]]
+imagelib = { path = "../imagelib" }
+
+[[pins]]
+jpeglib = { path = "../jpeglib" }
+
+[[pins]]
+giflib = { path = "../giflib" }
+
 [[depends-on]]
 df_vulkan = "~0.1.0"
 
@@ -94,6 +107,15 @@ command = ["gprbuild", "-P", "tools/i18n_bundle/bundle_i18n_data.gpr", "-p", "-q
 [[actions]]
 type = "post-build"
 command = ["tools/i18n_bundle/bin/bundle_i18n_data"]
+
+# On Windows, both programs carry search's icon (packaging/windows/search.ico,
+# made by search_tests/bin/search_make_icons) as a resource: windres, part of
+# the GNAT toolchain there, compiles search.rc into the object search.gpr
+# links.
+[[actions.'case(os)'.windows]]
+type = "pre-build"
+command = ["windres", "--include-dir", "packaging/windows", "packaging/windows/search.rc",
+           "-O", "coff", "-o", "packaging/windows/search-icon.o"]
 
 [build-profiles]
 "*" = "development"

@@ -25,3 +25,6 @@ en.diagnostic.content.file.too_large = "The file is larger than the maximum file
 en.diagnostic.content.file.unreadable = "The file could not be read, so its content was not searched."
 en.diagnostic.traversal.entry.failed = "A filesystem entry could not be inspected."
 en.diagnostic.traversal.root.failed = "The search root could not be read."
+en.error.no_font = "search-desktop: no usable font was found"
+en.log.no_font = "search-desktop found no usable font, so it could not draw its window"
+en.log.stopped = "search-desktop stopped"

@@ -21,6 +21,7 @@ name: ci
 on:
   push:
     branches: [main]
+    tags: ['v*']
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -29,7 +30,9 @@ jobs:
   build-and-test:
     name: build and test (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+    # Homebrew compiles cmake and openssl from source on the Intel image, about
+    # 40 minutes before the build starts; the packaging steps follow the tests.
+    timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
@@ -46,6 +49,15 @@ jobs:
           - toolchain: gnat_native=15.2.1
           - os: macos-latest
             toolchain: gnat_native=15.3.1
+          # The packages' platform names.
+          - os: ubuntu-latest
+            platform: linux-x86_64
+          - os: windows-latest
+            platform: windows-x86_64
+          - os: macos-15-intel
+            platform: macos-x86_64
+          - os: macos-latest
+            platform: macos-arm64
     steps:
       - uses: actions/checkout@v7
         with: { path: search }
@@ -79,13 +91,13 @@ jobs:
             echo "::error::could not fetch ${owner}/${name} at ${revision}"
             return 1
           }
-          clone_at project_tools 5ed5f4dcfa10301345933d45e5f78ac0573d8cff
+          clone_at project_tools b0f5b7e86f2e9d855acd83206ca3e6b042e59ccc
           clone_at i18n 21d4d191f1d90a16248b71dfc54b4384502cf658
           clone_at messages 6d092f9590c6b0cb0d7704ce20c33b3ac76b8d14
           clone_at humanize 60c99ebd3d4080e92b8455fba47adc9c50f19fc3
-          clone_at textrender 0a6721cb4239e581518c0d312bb7085e5b1ff402
-          clone_at guikit c42c04fd83e5d22c02f950354e0da6b0862623cc
-          clone_at hostkit b3943559fd6045659d4799488abd24d563b2b77a
+          clone_at textrender c8743be1f681aadc0d516cd14945bef573119512
+          clone_at guikit 364d64850c2064ca840510bdd1c96a75246469a7
+          clone_at hostkit 799a598fb460d643a8c82473817125355794d38f
           clone_at zlib e2a66961dc1ebb9d90433160a43f78f52f8db9e1
           clone_at cryptolib 2e5c415f65fd49c2a496c97813740fa9b83e02fa
           clone_at versionlib 60ee39444eb3c13d435232f3f15ec10b0c735009
@@ -96,6 +108,10 @@ jobs:
           clone_at truststores 90ce36a625ce8687685e0bf98ce279ee0f39c697
           clone_at tarlib 1a6f22ae04e89a2e634d00f283527d337e3d3b1b
           clone_at awklib 648bd7466e3b36112027c2116326b146224b2e21
+          # imagelib draws search-desktop's window icon and the packages' icons.
+          clone_at imagelib 16c8790712b80791933fd35c95baea2fe5235ccc
+          clone_at jpeglib e3d6dbbed6d45b9a0328e9d40a33081fb6baa409
+          clone_at giflib 7dd79761a619c719c89c622e2d913cd95ddd8231
 
       # What project_tools' checkout-ada-siblings action did besides cloning
       # each sibling's main, inlined as files inlines it: building i18n
@@ -370,3 +386,257 @@ jobs:
           alr --non-interactive build
           ./bin/catalog_check ../../../search/share/search.catalog \
             --verbatim=search
+
+      # The downloadable package: both release-profile programs and share/
+      # (the catalogue, the locale data and the icon, found at bin/../share),
+      # with packaging/INSTALL.md. Only on main, v* tags and manual runs. A tag
+      # must name the version alire.toml declares.
+      - name: Build and package the release programs
+        id: package
+        if: >-
+          github.event_name == 'workflow_dispatch'
+          || github.ref == 'refs/heads/main'
+          || startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        working-directory: search
+        env:
+          PLATFORM: ${{ matrix.platform }}
+        run: |
+          set -euo pipefail
+          manifest_version="$(sed -n 's/^version = "\(.*\)"$/\1/p' alire.toml)"
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            version="${GITHUB_REF_NAME#v}"
+            if [ "$version" != "$manifest_version" ]; then
+              echo "::error::tag $GITHUB_REF_NAME does not match alire.toml's version $manifest_version"
+              exit 1
+            fi
+          else
+            version="${manifest_version}-${GITHUB_SHA::7}"
+          fi
+
+          alr --non-interactive build --release
+
+          name="search-${version}-${PLATFORM}"
+          dist="$RUNNER_TEMP/dist"
+          root="$dist/$name"
+          mkdir -p "$root/bin"
+          cp -R share "$root/share"
+          cp packaging/INSTALL.md README.md "$root/"
+          programs="search search-desktop"
+
+          case "$RUNNER_OS" in
+            Linux)
+              for program in $programs; do
+                cp "bin/$program" "$root/bin/"
+                alr exec -- strip "$root/bin/$program"
+                # Every library must be one a distribution installs, never one
+                # from the build machine's toolchain.
+                stray="$(ldd "$root/bin/$program" | awk '/=>/ { print $1 " " $3 }' \
+                         | grep -vE ' /(usr/)?lib(64)?/' || true)"
+                if [ -n "$stray" ]; then
+                  echo "::error::$program needs libraries outside the system's: $stray"
+                  exit 1
+                fi
+              done
+              tar -C "$dist" -czf "$dist/$name.tar.gz" "$name"
+              archive="$dist/$name.tar.gz"
+              ;;
+            Windows)
+              # Bundle every DLL that is not Windows' own -- GLFW from MSYS2,
+              # any toolchain runtime -- except the Vulkan loader, which the
+              # graphics driver installs and which must match it.
+              export PATH="/c/msys64/mingw64/bin:/c/msys64/ucrt64/bin:$PATH"
+              for program in $programs; do
+                cp "bin/$program.exe" "$root/bin/"
+                alr exec -- strip "$root/bin/$program.exe"
+                ldd "$root/bin/$program.exe" | awk '/=>/ { print $3 }' \
+                  | grep -viE '^/c/windows/' | grep -vi 'vulkan-1\.dll' | sort -u \
+                  | while read -r dll; do
+                      if [ ! -f "$dll" ]; then
+                        echo "::error::$program.exe needs a DLL that was not found: $dll"
+                        exit 1
+                      fi
+                      if [ ! -f "$root/bin/$(basename "$dll")" ]; then
+                        cp "$dll" "$root/bin/"
+                        echo "bundled $(basename "$dll")"
+                      fi
+                    done
+              done
+              (cd "$dist" && 7z a -tzip "$name.zip" "$name" > /dev/null)
+              archive="$dist/$name.zip"
+              ;;
+            macOS)
+              # Homebrew's libraries stay where Homebrew puts them (INSTALL.md
+              # says which to install). A library from the toolchain, such as
+              # its libgcc_s, travels in bin/ and is loaded from there.
+              brew_prefix="$(brew --prefix)"
+              for program in $programs; do
+                cp "bin/$program" "$root/bin/"
+                strip "$root/bin/$program"
+                otool -L "$root/bin/$program" | tail -n +2 | awk '{ print $1 }' \
+                  | while read -r lib; do
+                      case "$lib" in
+                        /usr/lib/* | /System/* | "$brew_prefix"/*) continue ;;
+                      esac
+                      base="$(basename "$lib")"
+                      if [ ! -f "$root/bin/$base" ]; then
+                        source="$lib"
+                        if [[ "$lib" == @* ]]; then
+                          source="$(alr exec -- gcc -print-file-name="$base")"
+                        fi
+                        if [ ! -f "$source" ]; then
+                          echo "::error::$program needs $lib, which was not found"
+                          exit 1
+                        fi
+                        cp "$source" "$root/bin/$base"
+                        chmod u+w "$root/bin/$base"
+                        install_name_tool -id "@executable_path/$base" "$root/bin/$base"
+                        codesign --force --sign - "$root/bin/$base"
+                        echo "bundled $base"
+                      fi
+                      install_name_tool -change "$lib" "@executable_path/$base" "$root/bin/$program"
+                    done
+                # strip and install_name_tool void the linker's ad-hoc
+                # signature, without which Apple silicon will not run it.
+                codesign --force --sign - "$root/bin/$program"
+              done
+              tar -C "$dist" -czf "$dist/$name.tar.gz" "$name"
+              archive="$dist/$name.tar.gz"
+              ;;
+          esac
+
+          # The packaged copy must start and know its version.
+          "$root/bin/search" --version
+          mkdir -p "$dist/out"
+          mv "$archive" "$dist/out/"
+          echo "out=$dist/out" >> "$GITHUB_OUTPUT"
+          echo "root=$root" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      # The installers, from the same staged tree as the archive, built by
+      # search_tests/bin/search_package_installers (built with the suite above):
+      # what the packages say about search is there, the mechanics in
+      # project_tools (Project_Tools.Packaging).
+
+      # .deb and .rpm: nfpm, at a pinned release checked against its
+      # published checksum.
+      - name: Build the .deb and .rpm (Linux)
+        if: steps.package.outcome == 'success' && runner.os == 'Linux'
+        shell: bash
+        working-directory: search
+        env:
+          NFPM_VERSION: 2.49.2
+          NFPM_SHA256: 494554fc9105c0bcea5c5e8e6cb9b4ac155ff5b22f27501c9e9e8d8803ca1c15
+        run: |
+          set -euo pipefail
+          tool="$RUNNER_TEMP/nfpm"
+          mkdir -p "$tool"
+          archive="nfpm_${NFPM_VERSION}_Linux_x86_64.tar.gz"
+          curl -fsSL --retry 3 -o "$tool/$archive" \
+            "https://github.com/goreleaser/nfpm/releases/download/v${NFPM_VERSION}/$archive"
+          echo "$NFPM_SHA256  $tool/$archive" | sha256sum -c -
+          tar -C "$tool" -xzf "$tool/$archive" nfpm
+          PATH="$tool:$PATH" search_tests/bin/search_package_installers linux \
+            "${{ steps.package.outputs.root }}" "${{ steps.package.outputs.version }}" \
+            "${{ steps.package.outputs.out }}"
+          # The .deb must install as Debian reads it.
+          dpkg-deb --info "${{ steps.package.outputs.out }}"/*.deb
+          dpkg-deb --contents "${{ steps.package.outputs.out }}"/*.deb | grep -v '/share/i18n/'
+
+      # The Windows installer: Inno Setup, from packaging/windows/search.iss.
+      - name: Build the installer (Windows)
+        if: steps.package.outcome == 'success' && runner.os == 'Windows'
+        shell: bash
+        working-directory: search
+        env:
+          VERSION: ${{ steps.package.outputs.version }}
+          ROOT: ${{ steps.package.outputs.root }}
+          OUT: ${{ steps.package.outputs.out }}
+          PLATFORM: ${{ matrix.platform }}
+        run: |
+          set -euo pipefail
+          if [ ! -f "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" ]; then
+            choco install innosetup --no-progress -y
+          fi
+          search_tests/bin/search_package_installers.exe windows \
+            "$(cygpath -m "$ROOT")" "$VERSION" "$(cygpath -m "$OUT")" "$PLATFORM"
+          ls -l "$OUT"
+
+      # Search.app in a .dmg, carrying GLFW, the Vulkan loader and MoltenVK.
+      # On Apple silicon, which has a Metal device, the app's search-desktop in
+      # the mounted image then renders a real search with --smoke, and the
+      # Vulkan loader's log must show it took MoltenVK from the app.
+      - name: Build the .dmg (macOS)
+        if: steps.package.outcome == 'success' && runner.os == 'macOS'
+        shell: bash
+        working-directory: search
+        env:
+          VERSION: ${{ steps.package.outputs.version }}
+          ROOT: ${{ steps.package.outputs.root }}
+          OUT: ${{ steps.package.outputs.out }}
+          PLATFORM: ${{ matrix.platform }}
+          MATRIX_OS: ${{ matrix.os }}
+        run: |
+          set -euo pipefail
+          search_tests/bin/search_package_installers macos "$ROOT" "$VERSION" "$OUT" "$PLATFORM"
+          if [ "$MATRIX_OS" = "macos-latest" ]; then
+            mount="$RUNNER_TEMP/dmg-mount"
+            mkdir -p "$mount"
+            hdiutil attach -nobrowse -readonly -mountpoint "$mount" "$OUT/search-$VERSION-$PLATFORM.dmg"
+            set +e
+            out="$(env -u VK_ICD_FILENAMES -u VK_DRIVER_FILES VK_LOADER_DEBUG=driver \
+                   XDG_STATE_HOME="$RUNNER_TEMP/dmg-smoke-state" \
+                   "$mount/Search.app/Contents/MacOS/search-desktop" --smoke . search 2>&1)"
+            code=$?
+            set -e
+            hdiutil detach "$mount"
+            printf '%s\n' "$out" | tail -40
+            if [ "$code" -ne 0 ] || ! printf '%s\n' "$out" | tr -d '\r' | grep -qx "search-desktop smoke: PASS"; then
+              echo "::error::search-desktop in the .dmg did not pass --smoke"
+              exit 1
+            fi
+            if ! printf '%s\n' "$out" | grep -q "Search.app/Contents/Resources/vulkan/icd.d"; then
+              echo "::error::the Vulkan loader did not take MoltenVK from the app bundle"
+              exit 1
+            fi
+          fi
+
+      - name: Upload the package
+        if: steps.package.outcome == 'success'
+        uses: actions/upload-artifact@v7
+        with:
+          name: search-${{ matrix.platform }}
+          path: ${{ steps.package.outputs.out }}
+          if-no-files-found: error
+          # The archive and installers are already compressed.
+          compression-level: 0
+
+  # A v* tag publishes the packages from every platform as a GitHub release,
+  # once all four have built and passed; one failure publishes nothing.
+  release:
+    name: publish release
+    needs: build-and-test
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download the packages
+        uses: actions/download-artifact@v8
+        with:
+          pattern: search-*
+          path: dist
+          merge-multiple: true
+
+      - name: Publish the GitHub release
+        shell: bash
+        working-directory: dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          ls -l
+          sha256sum search-* > SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" search-* SHA256SUMS \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes \
+            --title "search $GITHUB_REF_NAME"

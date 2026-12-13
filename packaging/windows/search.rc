@@ -1,0 +1,7 @@
+// The icon of search.exe and search-desktop.exe: Explorer, the Start menu
+// and shortcuts show their first icon resource, and GLFW gives
+// search-desktop's window the one named GLFW_ICON -- this one, at every size
+// the .ico holds. The Windows build compiles this with windres (alire.toml's
+// pre-build action, run from the repository root) into
+// packaging/windows/search-icon.o, which search.gpr links into both.
+GLFW_ICON ICON "search.ico"

@@ -8,7 +8,7 @@ maintainers-logins = ["bracke"]
 licenses = "MIT OR Apache-2.0 WITH LLVM-exception"
 tags = ["test", "suite"]
 
-executables = ["search_tests", "search_release_check"]
+executables = ["search_tests", "search_release_check", "search_make_icons", "search_package_installers"]
 
 [[depends-on]]
 gnat_native = "=15.2.1"
@@ -62,6 +62,15 @@ zlib = { path = "../../zlib" }
 
 [[pins]]
 cryptolib = { path = "../../cryptolib" }
+
+[[pins]]
+imagelib = { path = "../../imagelib" }
+
+[[pins]]
+jpeglib = { path = "../../jpeglib" }
+
+[[pins]]
+giflib = { path = "../../giflib" }
 
 [build-profiles]
 "*" = "development"

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Search
+GenericName=File Search
+Comment=Find files and folders by name, path or content
+Exec=search-desktop
+Icon=search
+Terminal=false
+Categories=Utility;FileTools;
+Keywords=find;files;grep;content;

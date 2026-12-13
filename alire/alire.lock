@@ -47,6 +47,15 @@ website = "https://github.com/the-dark-factory/vulkan-ada"
 commit = "d3fac5d7df41b91c5a989edf1f55b6a1162b90ad"
 url = "git+https://github.com/the-dark-factory/vulkan-ada.git"
 [[solution.state]]
+crate = "giflib"
+fulfilment = "linked"
+pinned = false
+transitivity = "direct"
+versions = "~0.1.0-dev"
+[solution.state.link]
+lockfiled = true
+path = "../giflib"
+[[solution.state]]
 crate = "gnat_native"
 fulfilment = "solved"
 pinned = false
@@ -137,6 +146,24 @@ versions = "*"
 [solution.state.link]
 lockfiled = true
 path = "../i18n"
+[[solution.state]]
+crate = "imagelib"
+fulfilment = "linked"
+pinned = false
+transitivity = "direct"
+versions = "*"
+[solution.state.link]
+lockfiled = true
+path = "../imagelib"
+[[solution.state]]
+crate = "jpeglib"
+fulfilment = "linked"
+pinned = false
+transitivity = "direct"
+versions = "~0.1.0-dev"
+[solution.state.link]
+lockfiled = true
+path = "../jpeglib"
 [[solution.state]]
 crate = "libglfw3"
 fulfilment = "solved"
@@ -311,7 +338,7 @@ crate = "textrender"
 fulfilment = "linked"
 pinned = false
 transitivity = "direct"
-versions = "^1.0.0"
+versions = "^1.1.0"
 [solution.state.link]
 lockfiled = true
 path = "../textrender"

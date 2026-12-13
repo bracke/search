@@ -30,6 +30,11 @@ project Search is
       for Switches ("Ada") use ("-Es", "-Wb");
    end Binder;
 
+   --  The libraries search links on Windows, and its icon there, compiled
+   --  from packaging/windows/search.rc by alire.toml's pre-build action.
+   Windows_Libraries := ("-lvulkan-1", "-lws2_32", "-lcrypt32", "-lshell32", "-lole32", "-lkernel32");
+   Icon := (Search'Project_Dir & "packaging/windows/search-icon.o");
+
    package Linker is
       --  Vulkan for guikit's renderer (the loader is vulkan-1.dll on Windows).
       --  gdk-pixbuf, gobject and glib used to be listed too: they were files'
@@ -42,10 +47,12 @@ project Search is
                "-framework", "CoreFoundation", "-framework", "CoreServices",
                "-framework", "Foundation");
          when "windows" =>
-            for Default_Switches ("Ada") use
-              ("-lvulkan-1",
-               "-lws2_32", "-lcrypt32",
-               "-lshell32", "-lole32", "-lkernel32");
+            for Default_Switches ("Ada") use Windows_Libraries & Icon;
+            --  search-desktop is linked for the GUI subsystem: Windows opens
+            --  no console window beside its own (Search.Desktop connects the
+            --  standard streams to the shell's console, Hostkit.Console).
+            --  search, the command-line program, stays a console program.
+            for Switches ("search-desktop.adb") use Windows_Libraries & Icon & ("-mwindows");
          when others =>
             for Default_Switches ("Ada") use ("-lvulkan");
       end case;
