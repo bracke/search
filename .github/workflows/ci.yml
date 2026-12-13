@@ -330,7 +330,12 @@ jobs:
       # from Homebrew on macOS (the Intel runner has no Metal device, so
       # MoltenVK is only the fallback).
       - name: Live render smoke (Windows and macOS, software Vulkan)
-        if: runner.os != 'Linux'
+        # Not on macos-15-intel, as in the launcher's CI: that runner has no
+        # Metal device, so it needs mesa's lavapipe, and Homebrew no longer
+        # bottles mesa's dependencies for Intel macOS -- `brew install mesa`
+        # compiles them and runs past the step's 30 minutes (run 49136685314).
+        # Apple silicon (Metal) and Windows (MSYS2 lavapipe) still run it.
+        if: runner.os != 'Linux' && matrix.os != 'macos-15-intel'
         timeout-minutes: 30
         shell: bash
         working-directory: search
