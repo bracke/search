@@ -44,13 +44,13 @@ jobs:
         # 15.3.1, the nearest release that has one, and rewrites the =15.2.1
         # pins in its own checkout to match. Every other job, and every
         # manifest in the repositories, stays on 15.2.1.
-        os: [ubuntu-latest, macos-15-intel, windows-latest, macos-latest]
+        os: [ubuntu-24.04, macos-15-intel, windows-latest, macos-latest]
         include:
           - toolchain: gnat_native=15.2.1
           - os: macos-latest
             toolchain: gnat_native=15.3.1
           # The packages' platform names.
-          - os: ubuntu-latest
+          - os: ubuntu-24.04
             platform: linux-x86_64
           - os: windows-latest
             platform: windows-x86_64
@@ -435,6 +435,17 @@ jobs:
                          | grep -vE ' /(usr/)?lib(64)?/' || true)"
                 if [ -n "$stray" ]; then
                   echo "::error::$program needs libraries outside the system's: $stray"
+                  exit 1
+                fi
+              done
+              # Built on Ubuntu 24.04 (ubuntu-latest moved to 26.04, whose
+              # glibc 2.43 the binary then required, so it would not install
+              # or run on 24.04): no program may need a glibc newer than 2.39,
+              # the oldest INSTALL.md promises.
+              for program in "$root"/bin/*; do
+                needed="$(objdump -T "$program" | grep -oE 'GLIBC_2\.[0-9]+' | sort -t. -k2 -n -u | tail -1)"
+                if [ -n "$needed" ] && [ "${needed#GLIBC_2.}" -gt 39 ]; then
+                  echo "::error::$(basename "$program") needs $needed; the packages promise glibc 2.39"
                   exit 1
                 fi
               done
