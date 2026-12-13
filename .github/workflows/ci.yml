@@ -596,20 +596,33 @@ jobs:
             mount="$RUNNER_TEMP/dmg-mount"
             mkdir -p "$mount"
             hdiutil attach -nobrowse -readonly -mountpoint "$mount" "$OUT/search-$VERSION-$PLATFORM.dmg"
+            # Homebrew's own Vulkan drivers (its MoltenVK, Mesa's llvmpipe and
+            # KosmicKrisp) are moved aside while the app runs: the loader would
+            # otherwise pick one of them, and the app would never be seen to run on
+            # the MoltenVK it carries.
+            hidden="$RUNNER_TEMP/hidden-icd"
+            mkdir -p "$hidden"
+            for dir in /opt/homebrew/etc/vulkan/icd.d /opt/homebrew/share/vulkan/icd.d; do
+              if [ -d "$dir" ]; then mv "$dir" "$hidden/$(printf '%s' "$dir" | tr / _)"; fi
+            done
             set +e
             out="$(env -u VK_ICD_FILENAMES -u VK_DRIVER_FILES VK_LOADER_DEBUG=driver \
                    XDG_STATE_HOME="$RUNNER_TEMP/dmg-smoke-state" \
                    "$mount/Search.app/Contents/MacOS/search-desktop" --smoke . search 2>&1)"
             code=$?
             set -e
+            for dir in /opt/homebrew/etc/vulkan/icd.d /opt/homebrew/share/vulkan/icd.d; do
+              aside="$hidden/$(printf '%s' "$dir" | tr / _)"
+              if [ -d "$aside" ]; then mv "$aside" "$dir"; fi
+            done
             hdiutil detach "$mount"
             printf '%s\n' "$out" | tail -40
             if [ "$code" -ne 0 ] || ! printf '%s\n' "$out" | tr -d '\r' | grep -qx "search-desktop smoke: PASS"; then
               echo "::error::search-desktop in the .dmg did not pass --smoke"
               exit 1
             fi
-            if ! printf '%s\n' "$out" | grep -q "Search.app/Contents/Resources/vulkan/icd.d"; then
-              echo "::error::the Vulkan loader did not take MoltenVK from the app bundle"
+            if ! printf '%s\n' "$out" | grep -qE 'with driver: "[^"]*Search\.app/Contents/[^"]*libMoltenVK\.dylib"'; then
+              echo "::error::Search did not run on the MoltenVK in its app bundle"
               exit 1
             fi
           fi
