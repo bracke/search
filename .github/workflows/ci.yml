@@ -460,8 +460,10 @@ jobs:
               for program in $programs; do
                 cp "bin/$program.exe" "$root/bin/"
                 alr exec -- strip "$root/bin/$program.exe"
+                # The command-line search.exe needs only Windows' own DLLs:
+                # the filter then matches nothing, which is no failure.
                 ldd "$root/bin/$program.exe" | awk '/=>/ { print $3 }' \
-                  | grep -viE '^/c/windows/' | grep -vi 'vulkan-1\.dll' | sort -u \
+                  | { grep -viE '^/c/windows/' || true; } | { grep -vi 'vulkan-1\.dll' || true; } | sort -u \
                   | while read -r dll; do
                       if [ ! -f "$dll" ]; then
                         echo "::error::$program.exe needs a DLL that was not found: $dll"
