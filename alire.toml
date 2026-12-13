@@ -1,6 +1,6 @@
 name = "search"
 description = "Desktop filesystem search application"
-version = "0.1.0-dev"
+version = "0.1.0"
 
 authors = ["Bent Bracke"]
 maintainers = ["Bent Bracke <bent@bracke.dk>"]
