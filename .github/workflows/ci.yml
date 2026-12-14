@@ -96,7 +96,7 @@ jobs:
           clone_at messages 23a25ad82d56797fb12465698995e39b67219063
           clone_at humanize 60c99ebd3d4080e92b8455fba47adc9c50f19fc3
           clone_at textrender c8743be1f681aadc0d516cd14945bef573119512
-          clone_at guikit 4e0e102f0cf48df3d2939fff4d6331ac334dc03f
+          clone_at guikit 0623e566f05fab4ad54f4e266f5f60c67c8ec1b5
           # The a11y crate (repository a11ykit), pinned by alire.toml: guikit
           # publishes its frames to the screen reader through it.
           clone_at a11ykit 672e18b2628217574298bb9f086d9dbaf3afe22d
