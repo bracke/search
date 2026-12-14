@@ -8,7 +8,7 @@ crate = "a11y"
 fulfilment = "linked"
 pinned = false
 transitivity = "direct"
-versions = "~0.1.0-dev"
+versions = "*"
 [solution.state.link]
 lockfiled = true
 path = "../a11ykit"

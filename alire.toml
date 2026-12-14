@@ -18,6 +18,11 @@ gnat_native = "=15.2.1"
 [[depends-on]]
 guikit = "*"
 
+# The screen reader's requests (A11y.Hosts.Request) come through guikit's
+# accessibility session.
+[[depends-on]]
+a11y = "*"
+
 [[depends-on]]
 hostkit = "*"
 

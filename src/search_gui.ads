@@ -1,6 +1,9 @@
 with Ada.Containers.Vectors;
 with Ada.Strings.Unbounded;
 
+with A11y.Hosts;
+
+with Guikit.Draw;
 with Guikit.Item_Grid;
 
 with Search.Types;
@@ -53,4 +56,66 @@ package Search_GUI is
    function To_Rows (Results : Search.Types.Result_Vectors.Vector) return Row_Vectors.Vector;
    function To_Grid_Items (Rows : Row_Vectors.Vector) return Guikit.Item_Grid.Layout_Item_Vectors.Vector;
    function Build_Info_Panel (Result : Search.Types.Search_Result) return Info_Panel_Model;
+
+   --  Where the desktop window draws its query field and its results, in a
+   --  window Width x Height pixels.
+   type Frame_Layout is record
+      Width, Height : Natural := 0;
+      Field_X, Field_Y, Field_W, Field_H : Natural := 0;
+      Results_X, Results_Y, Results_W, Results_H : Natural := 0;
+   end record;
+
+   --  The window's layout: the query field across the top, inside a margin,
+   --  and the results below it.
+   --
+   --  @param Width The window's width in pixels.
+   --  @param Height The window's height in pixels.
+   --  @param Line_Height The text line height in pixels.
+   --  @return Where the field and the results go.
+   function Layout_Of (Width, Height : Natural; Line_Height : Positive) return Frame_Layout;
+
+   --  The result rows' cells, as drawn and as a request hit-tests them.
+   --
+   --  @param Layout The window's layout.
+   --  @param Items The rows' grid items (To_Grid_Items).
+   --  @param Line_Height The text line height in pixels.
+   --  @return One cell per row; a row that does not fit is 0 high.
+   function Result_Cells
+     (Layout      : Frame_Layout;
+      Items       : Guikit.Item_Grid.Layout_Item_Vectors.Vector;
+      Line_Height : Positive)
+      return Guikit.Item_Grid.Item_Layout_Vectors.Vector;
+
+   --  What a frame shows a screen reader: the window, named as the
+   --  application; the query field, which holds the keyboard, read as the
+   --  query typed and described by its placeholder; and, when there are
+   --  results, their list with one item per row shown, named by the file,
+   --  described by its path, the highlighted one selected. Every name comes
+   --  from the catalogue or the results.
+   --
+   --  @param Layout The window's layout.
+   --  @param Query The query typed.
+   --  @param Rows The result rows.
+   --  @param Cells The rows' cells (Result_Cells).
+   --  @param Selected The highlighted row, 0 for none.
+   --  @return The frame's accessibility nodes, in the layout's pixels.
+   function Accessibility_Nodes
+     (Layout   : Frame_Layout;
+      Query    : String;
+      Rows     : Row_Vectors.Vector;
+      Cells    : Guikit.Item_Grid.Item_Layout_Vectors.Vector;
+      Selected : Natural)
+      return Guikit.Draw.Accessibility_Node_Vectors.Vector;
+
+   --  The row a screen reader's request is for, as a click at its node's
+   --  centre would hit it: the row to highlight, whatever the request's kind
+   --  (a result is chosen, not opened, in this window).
+   --
+   --  @param Cells The rows' cells of the frame the request was for.
+   --  @param Item The request, its rectangle in the layout's pixels.
+   --  @return The row, or 0 when the request names none (the query field).
+   function Requested_Row
+     (Cells : Guikit.Item_Grid.Item_Layout_Vectors.Vector;
+      Item  : A11y.Hosts.Request)
+      return Natural;
 end Search_GUI;

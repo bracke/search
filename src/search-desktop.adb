@@ -2,10 +2,16 @@ with Ada.Command_Line;
 with Ada.Strings.Unbounded; use Ada.Strings.Unbounded;
 with Ada.Text_IO;
 
+with A11y.Hosts;
+
 with Glfw;
 with Glfw.Input.Keys;
 with Glfw.Windows;
+with Glfw.Windows.Native;
 
+with Guikit.Accessibility;
+with Guikit.Accessibility.Session;
+with Guikit.Display_Scale;
 with Guikit.Draw;
 with Guikit.Error_Log;
 with Guikit.Input.Pending;
@@ -93,6 +99,27 @@ procedure Search.Desktop is
    Last_Frame_H : Glfw.Size := 0;
    --  Escape was pressed: the loop ends.
    Quit         : Boolean := False;
+   --  The result rows' cells as the last frame laid them out, for the
+   --  screen reader's requests.
+   Last_Cells   : Guikit.Item_Grid.Item_Layout_Vectors.Vector;
+
+   --  The window, as the screen reader knows it (Guikit.Accessibility.Session).
+   Window_Id : constant Guikit.Accessibility.Window_Id := 1;
+
+   --  Framebuffer pixels per window pixel: the frame is laid out in window
+   --  pixels, and the screen reader is told framebuffer ones.
+   function Pixel_Ratio (Win : Window_Access) return Float is
+      Window_W, Window_H : Glfw.Size;
+      Frame_W,  Frame_H  : Glfw.Size;
+   begin
+      Glfw.Windows.Get_Size (As_Window (Win), Window_W, Window_H);
+      Glfw.Windows.Get_Framebuffer_Size (As_Window (Win), Frame_W, Frame_H);
+      return Guikit.Display_Scale.Pixel_Ratio (Natural (Frame_W), Natural (Window_W), 1.0);
+   end Pixel_Ratio;
+
+   --  A length in window pixels, in framebuffer pixels (Ratio), or back (1 / Ratio).
+   function Scaled (Value : Natural; Ratio : Float) return Natural is
+     (Natural (Float'Floor (Float (Value) * Ratio)));
 
    --  Run the search for the current query under Root and rebuild the result
    --  rows / grid items. Synchronous -- the window blocks briefly while it runs.
@@ -151,12 +178,10 @@ procedure Search.Desktop is
          No_Overlay_Tx : Guikit.Draw.Text_Command_Vectors.Vector;
          W : constant Natural := Natural (Window_W);
          H : constant Natural := Natural (Window_H);
-         Margin  : constant Natural := 16;
-         Field_H : constant Natural := Line_Height + 12;
-         Field_W : constant Natural := (if W > 2 * Margin then W - 2 * Margin else 0);
+         Layout    : constant Search_GUI.Frame_Layout := Search_GUI.Layout_Of (W, H, Line_Height);
          Query_Str : constant String := To_String (Query);
          Shown     : constant String :=
-           (if Query_Str = "" then "Search..." else Query_Str);
+           (if Query_Str = "" then Search.Messages.Text ("field.placeholder") else Query_Str);
          Text_Col  : constant Guikit.Draw.Render_Color :=
            (if Query_Str = "" then Guikit.Draw.Muted_Text_Color
             else Guikit.Draw.Text_Color);
@@ -170,74 +195,69 @@ procedure Search.Desktop is
            (Rectangles   => Rects,
             Clip_Width   => W,
             Clip_Height  => H,
-            X            => Margin,
-            Y            => Margin,
-            Width        => Field_W,
-            Height       => Field_H,
+            X            => Layout.Field_X,
+            Y            => Layout.Field_Y,
+            Width        => Layout.Field_W,
+            Height       => Layout.Field_H,
             Fill_Color   => Guikit.Draw.Input_Color,
             Border_Color => Guikit.Draw.Border_Color);
          Texts.Append
            (Guikit.Draw.Text_Command'
-              (X      => Margin + 8,
-               Y      => Margin + 6,
-               Width  => (if Field_W > 16 then Field_W - 16 else 0),
+              (X      => Layout.Field_X + 8,
+               Y      => Layout.Field_Y + 6,
+               Width  => (if Layout.Field_W > 16 then Layout.Field_W - 16 else 0),
                Height => Line_Height,
                Text   => To_Unbounded_String (Shown),
                Color  => Text_Col,
                others => <>));
 
          --  Result list, laid out by the grid from the Search_GUI items.
-         declare
-            Content_Y : constant Natural := Margin + Field_H + Margin;
-            Content_H : constant Natural := (if H > Content_Y then H - Content_Y else 0);
-            Columns   : Guikit.Item_Grid.Detail_Column_Bounds :=
-              [others => (X => 0, Width => 0)];
-            Layouts   : Guikit.Item_Grid.Item_Layout_Vectors.Vector;
-         begin
-            Columns (Guikit.Item_Grid.Name_Column) := (X => Margin, Width => Field_W);
-            Layouts :=
-              Guikit.Item_Grid.Calculate_Layout
-                (Items         => Grid_Items,
-                 View          => Guikit.Item_Grid.Details,
-                 Content_X     => Margin,
-                 Content_Y     => Content_Y,
-                 Content_W     => Field_W,
-                 Content_H     => Content_H,
-                 Columns       => Columns,
-                 Scroll_Pixels => 0,
-                 Line_Height   => Line_Height);
+         Last_Cells := Search_GUI.Result_Cells (Layout, Grid_Items, Line_Height);
+         for I in 1 .. Natural (Last_Cells.Length) loop
+            declare
+               L : constant Guikit.Item_Grid.Item_Layout := Last_Cells (I);
+            begin
+               if L.Height > 0 then
+                  Guikit.Item_Grid.Draw_Item_Background
+                    (Rectangles      => Rects,
+                     Clip_Width      => W,
+                     Clip_Height     => H,
+                     Cell            => L,
+                     Kind            =>
+                       (if I = Selected then Guikit.Item_Grid.Selected
+                        else Guikit.Item_Grid.Alternate),
+                     Selection_Color => Guikit.Draw.Selection_Color,
+                     Hover_Color     => Guikit.Draw.Hover_Color,
+                     Border_Color    => Guikit.Draw.Border_Color,
+                     Alternate_Color => Guikit.Draw.Alternate_Row_Color);
+                  Guikit.Item_Grid.Draw_Fitted_Text
+                    (Text_Commands => Texts,
+                     Clip_Width    => W,
+                     Clip_Height   => H,
+                     X             => L.Name_X,
+                     Y             => L.Text_Y,
+                     Width         => L.Name_Width,
+                     Height        => Line_Height,
+                     Text          => Grid_Items (I).Label,
+                     Color         => Guikit.Draw.Text_Color,
+                     Line_Height   => Line_Height);
+               end if;
+            end;
+         end loop;
 
-            for I in 1 .. Natural (Layouts.Length) loop
-               declare
-                  L : constant Guikit.Item_Grid.Item_Layout := Layouts (I);
-               begin
-                  if L.Height > 0 then
-                     Guikit.Item_Grid.Draw_Item_Background
-                       (Rectangles      => Rects,
-                        Clip_Width      => W,
-                        Clip_Height     => H,
-                        Cell            => L,
-                        Kind            =>
-                          (if I = Selected then Guikit.Item_Grid.Selected
-                           else Guikit.Item_Grid.Alternate),
-                        Selection_Color => Guikit.Draw.Selection_Color,
-                        Hover_Color     => Guikit.Draw.Hover_Color,
-                        Border_Color    => Guikit.Draw.Border_Color,
-                        Alternate_Color => Guikit.Draw.Alternate_Row_Color);
-                     Guikit.Item_Grid.Draw_Fitted_Text
-                       (Text_Commands => Texts,
-                        Clip_Width    => W,
-                        Clip_Height   => H,
-                        X             => L.Name_X,
-                        Y             => L.Text_Y,
-                        Width         => L.Name_Width,
-                        Height        => Line_Height,
-                        Text          => Grid_Items (I).Label,
-                        Color         => Guikit.Draw.Text_Color,
-                        Line_Height   => Line_Height);
-                  end if;
-               end;
+         --  What the frame shows, for the screen reader, in framebuffer pixels.
+         declare
+            Ratio : constant Float := Pixel_Ratio (Win);
+            Nodes : Guikit.Draw.Accessibility_Node_Vectors.Vector :=
+              Search_GUI.Accessibility_Nodes (Layout, Query_Str, Rows, Last_Cells, Selected);
+         begin
+            for Node of Nodes loop
+               Node.X := Scaled (Node.X, Ratio);
+               Node.Y := Scaled (Node.Y, Ratio);
+               Node.Width := Scaled (Node.Width, Ratio);
+               Node.Height := Scaled (Node.Height, Ratio);
             end loop;
+            Guikit.Accessibility.Session.Publish (Window_Id, Nodes);
          end;
 
          Glyphs := Guikit.Text.Build_Glyphs (Txt, Texts, No_Overlay_Tx);
@@ -251,6 +271,42 @@ procedure Search.Desktop is
          Guikit.Startup_Report.Frame (Vk, Status);
       end;
    end Draw_Frame;
+
+   --  The screen reader's side of one pass of the main loop: answer its
+   --  queries, say whether the window has the keyboard, and carry out each
+   --  request as a click on its node: a result row is highlighted.
+   procedure Serve_Screen_Reader (Win : Window_Access) is
+      Window : Guikit.Accessibility.Window_Id;
+      Item   : A11y.Hosts.Request;
+   begin
+      Guikit.Accessibility.Session.Service;
+      Guikit.Accessibility.Session.Set_Active
+        (if Glfw.Windows.Focused (As_Window (Win)) then Window_Id else Guikit.Accessibility.No_Window);
+      while Guikit.Accessibility.Session.Next_Request (Window, Item) loop
+         declare
+            --  Back from framebuffer pixels to the layout's window pixels.
+            Ratio : constant Float := Pixel_Ratio (Win);
+            Back  : constant Float := (if Ratio > 0.0 then 1.0 / Ratio else 1.0);
+            Box   : constant Guikit.Accessibility.Pixel_Box := Guikit.Accessibility.Box_Of (Item);
+            Local : A11y.Hosts.Request := Item;
+            Row   : Natural;
+         begin
+            Local.Bounds :=
+              Guikit.Accessibility.Bounds_Of
+                (Guikit.Draw.Accessibility_Node'
+                   (X      => Scaled (Box.X, Back),
+                    Y      => Scaled (Box.Y, Back),
+                    Width  => Scaled (Box.Width, Back),
+                    Height => Scaled (Box.Height, Back),
+                    others => <>));
+            Row := Search_GUI.Requested_Row (Last_Cells, Local);
+            if Row in 1 .. Natural (Rows.Length) then
+               Selected := Row;
+               Win.Mark_Dirty;
+            end if;
+         end;
+      end loop;
+   end Serve_Screen_Reader;
 
    --  Enable framebuffer readback, render a few frames, and confirm the window,
    --  query field, and results region each hold ink.
@@ -326,6 +382,11 @@ begin
    Glfw.Windows.Enable_Callback (As_Window (Handle), Glfw.Windows.Callbacks.Key);
    Glfw.Windows.Show (As_Window (Handle));
 
+   --  The screen reader's session, answered at the window itself where the
+   --  host looks there; the first frame's tree registers search.
+   Guikit.Accessibility.Session.Start;
+   Guikit.Accessibility.Session.Attach_Window (Window_Id, Glfw.Windows.Native.Handle (As_Window (Handle)));
+
    if Smoke then
       Query := To_Unbounded_String (Smoke_Pattern);
       Run_Search;
@@ -335,14 +396,20 @@ begin
          Ada.Text_IO.Put_Line ("search-desktop smoke: FAIL");
          Ada.Command_Line.Set_Exit_Status (Ada.Command_Line.Failure);
       end if;
+      Guikit.Accessibility.Session.Stop;
       return;
    end if;
 
-   --  Main loop. Event-driven: block until an event (with a 1s defensive cap),
-   --  then apply pending input and redraw only when something changed.
+   --  Main loop. Event-driven: wait for an event, then apply pending input
+   --  and redraw only when something changed. The wait is a frame's worth,
+   --  as launcher's and files' are: the screen reader is answered on each
+   --  pass (Serve_Screen_Reader), and its queries do not wake the window,
+   --  so a long block would keep it waiting. An unchanged frame is not
+   --  drawn, so an idle window still costs next to nothing.
    while not Glfw.Windows.Should_Close (As_Window (Handle)) loop
-      Guikit.Vulkan.Wait_For_Events (1.0);
+      Guikit.Vulkan.Wait_For_Events (0.016);
       Guikit.Vulkan.Poll_Events;
+      Serve_Screen_Reader (Handle);
 
       --  The input in the order it came: a Backspace typed between two
       --  letters deletes the first of them, and Enter searches for what was
@@ -402,10 +469,13 @@ begin
          end if;
       end;
    end loop;
+   Guikit.Accessibility.Session.Forget (Window_Id);
+   Guikit.Accessibility.Session.Stop;
 exception
    --  A crash: written to the log, where a window started from a menu can
    --  still be asked what happened, then raised on to end the program.
    when Error : others =>
       Guikit.Error_Log.Write_Exception (Error, Search.Messages.Text ("log.stopped"));
+      Guikit.Accessibility.Session.Stop;
       raise;
 end Search.Desktop;
