@@ -39,6 +39,10 @@ humanize = { path = "../../humanize" }
 [[pins]]
 guikit = { path = "../../guikit" }
 
+# guikit's accessibility brings a11y (repository a11ykit); pinned as the root does.
+[[pins]]
+a11y = { path = "../../a11ykit" }
+
 [[pins]]
 i18n = { path = "../../i18n" }
 
