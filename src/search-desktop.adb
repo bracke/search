@@ -11,6 +11,7 @@ with Guikit.Error_Log;
 with Guikit.Input.Pending;
 with Guikit.Item_Grid;
 with Guikit.Layout;
+with Guikit.Startup_Report;
 with Guikit.Text;
 with Guikit.Utf8;
 with Guikit.Utf8.Editing;
@@ -69,7 +70,7 @@ procedure Search.Desktop is
    Handle       : constant Window_Access := new Search_Window;
    Vulkan       : Guikit.Vulkan.Vulkan_Renderer;
    Text         : Guikit.Text.Renderer;
-   Ignore_St    : Guikit.Vulkan.Vulkan_Status;
+   Status       : Guikit.Vulkan.Vulkan_Status;
    Ignore_Ts    : Guikit.Draw.Text_Render_Status;
    Query        : Unbounded_String := Null_Unbounded_String;
    --  Headless render check: "--smoke <root> <pattern>" runs a real search and
@@ -244,8 +245,10 @@ procedure Search.Desktop is
            Guikit.Vulkan.Build_Submission
              (Rects, No_Tri, No_Icons, No_Overlay, Metrics,
               Guikit.Draw.Theme_Dark, Glyphs);
-         Ignore_St :=
+         Status :=
            Guikit.Vulkan.Present_Frame (Vk, Batch, Natural (Frame_W), Natural (Frame_H));
+         --  Logs a slow start, and a first picture that comes back empty.
+         Guikit.Startup_Report.Frame (Vk, Status);
       end;
    end Draw_Frame;
 
