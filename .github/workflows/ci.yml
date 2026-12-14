@@ -91,7 +91,7 @@ jobs:
             echo "::error::could not fetch ${owner}/${name} at ${revision}"
             return 1
           }
-          clone_at project_tools 1a474737119383d7be4dd37f4c3b940a9dd24e71
+          clone_at project_tools f52d6857c2fb7da97329105a1d34769b1e479d25
           clone_at i18n 21d4d191f1d90a16248b71dfc54b4384502cf658
           clone_at messages 6d092f9590c6b0cb0d7704ce20c33b3ac76b8d14
           clone_at humanize 60c99ebd3d4080e92b8455fba47adc9c50f19fc3
