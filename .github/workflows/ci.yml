@@ -623,7 +623,10 @@ jobs:
               aside="$hidden/$(printf '%s' "$dir" | tr / _)"
               if [ -d "$aside" ]; then mv "$aside" "$dir"; fi
             done
-            hdiutil detach "$mount"
+            # A just-run app can keep the volume busy for a moment: retry, then force.
+            detached=0
+            for try in 1 2 3 4 5; do hdiutil detach "$mount" && { detached=1; break; }; sleep 2; done
+            [ "$detached" = 1 ] || hdiutil detach -force "$mount"
             printf '%s\n' "$out" | tail -40
             # The smoke must run to its verdict on the app's own MoltenVK, which
             # must open the Vulkan device (checked next). It need not pass: on the
