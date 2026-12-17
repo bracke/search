@@ -14,6 +14,7 @@ with Guikit.Accessibility.Session;
 with Guikit.Display_Scale;
 with Guikit.Draw;
 with Guikit.Error_Log;
+with Guikit.File_Icons;
 with Guikit.Input.Pending;
 with Guikit.Item_Grid;
 with Guikit.Layout;
@@ -172,7 +173,7 @@ procedure Search.Desktop is
       declare
          Rects  : Guikit.Draw.Rectangle_Command_Vectors.Vector;
          Texts  : Guikit.Draw.Text_Command_Vectors.Vector;
-         No_Tri        : Guikit.Draw.Triangle_Command_Vectors.Vector;
+         Tris          : Guikit.Draw.Triangle_Command_Vectors.Vector;
          No_Icons      : Guikit.Draw.Icon_Command_Vectors.Vector;
          No_Overlay    : Guikit.Draw.Rectangle_Command_Vectors.Vector;
          No_Overlay_Tx : Guikit.Draw.Text_Command_Vectors.Vector;
@@ -180,70 +181,15 @@ procedure Search.Desktop is
          H : constant Natural := Natural (Window_H);
          Layout    : constant Search_GUI.Frame_Layout := Search_GUI.Layout_Of (W, H, Line_Height);
          Query_Str : constant String := To_String (Query);
-         Shown     : constant String :=
-           (if Query_Str = "" then Search.Messages.Text ("field.placeholder") else Query_Str);
-         Text_Col  : constant Guikit.Draw.Render_Color :=
-           (if Query_Str = "" then Guikit.Draw.Muted_Text_Color
-            else Guikit.Draw.Text_Color);
          Metrics : constant Guikit.Draw.Layout_Metrics :=
            (Width => W, Height => H, Line_Height => Line_Height, others => 0);
          Glyphs  : Guikit.Draw.Text_Render_Result;
          Batch   : Guikit.Vulkan.Submission_Batch;
       begin
-         --  Query field.
-         Guikit.Widgets.Draw_Input_Field
-           (Rectangles   => Rects,
-            Clip_Width   => W,
-            Clip_Height  => H,
-            X            => Layout.Field_X,
-            Y            => Layout.Field_Y,
-            Width        => Layout.Field_W,
-            Height       => Layout.Field_H,
-            Fill_Color   => Guikit.Draw.Input_Color,
-            Border_Color => Guikit.Draw.Border_Color);
-         Texts.Append
-           (Guikit.Draw.Text_Command'
-              (X      => Layout.Field_X + 8,
-               Y      => Layout.Field_Y + 6,
-               Width  => (if Layout.Field_W > 16 then Layout.Field_W - 16 else 0),
-               Height => Line_Height,
-               Text   => To_Unbounded_String (Shown),
-               Color  => Text_Col,
-               others => <>));
-
-         --  Result list, laid out by the grid from the Search_GUI items.
+         --  The query field, the status line and the result rows.
          Last_Cells := Search_GUI.Result_Cells (Layout, Grid_Items, Line_Height);
-         for I in 1 .. Natural (Last_Cells.Length) loop
-            declare
-               L : constant Guikit.Item_Grid.Item_Layout := Last_Cells (I);
-            begin
-               if L.Height > 0 then
-                  Guikit.Item_Grid.Draw_Item_Background
-                    (Rectangles      => Rects,
-                     Clip_Width      => W,
-                     Clip_Height     => H,
-                     Cell            => L,
-                     Kind            =>
-                       (if I = Selected then Guikit.Item_Grid.Selected
-                        else Guikit.Item_Grid.Alternate),
-                     Selection_Color => Guikit.Draw.Selection_Color,
-                     Hover_Color     => Guikit.Draw.Hover_Color,
-                     Selected_Color  => Guikit.Draw.Selected_Item_Color,
-                     Alternate_Color => Guikit.Draw.Alternate_Row_Color);
-                  Guikit.Item_Grid.Draw_Fitted_Text
-                    (Text_Commands => Texts,
-                     Clip_Width    => W,
-                     Clip_Height   => H,
-                     X             => L.Name_X,
-                     Y             => L.Text_Y,
-                     Width         => L.Name_Width,
-                     Height        => Line_Height,
-                     Text          => Grid_Items (I).Label,
-                     Color         => Guikit.Draw.Text_Color,
-                     Line_Height   => Line_Height);
-               end if;
-            end;
-         end loop;
+         Search_GUI.Draw_Frame
+           (Rects, Tris, Texts, Layout, Query_Str, Rows, Grid_Items, Last_Cells, Selected, Line_Height);
 
          --  What the frame shows, for the screen reader, in framebuffer pixels.
          declare
@@ -263,7 +209,7 @@ procedure Search.Desktop is
          Glyphs := Guikit.Text.Build_Glyphs (Txt, Texts, No_Overlay_Tx);
          Batch  :=
            Guikit.Vulkan.Build_Submission
-             (Rects, No_Tri, No_Icons, No_Overlay, Metrics,
+             (Rects, Tris, No_Icons, No_Overlay, Metrics,
               Guikit.Draw.Theme_Dark, Glyphs);
          Status :=
            Guikit.Vulkan.Present_Frame (Vk, Batch, Natural (Frame_W), Natural (Frame_H));

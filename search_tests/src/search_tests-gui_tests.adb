@@ -48,6 +48,81 @@ package body Search_Tests.Gui_Tests is
               "command label resolves through the message catalog");
    end Test_Rows_And_Info;
 
+   --  A frame shows the status line, each result's icon and, after its
+   --  name, the folder it lies in; and an empty query shows what to do.
+   procedure Test_Draw_Frame (T : in out AUnit.Test_Cases.Test_Case'Class) is
+      pragma Unreferenced (T);
+      use type Guikit.Draw.Render_Color;
+      Results : Search.Types.Result_Vectors.Vector;
+      Layout  : constant Search_GUI.Frame_Layout := Search_GUI.Layout_Of (900, 560, 26);
+      Rects   : Guikit.Draw.Rectangle_Command_Vectors.Vector;
+      Tris    : Guikit.Draw.Triangle_Command_Vectors.Vector;
+      Texts   : Guikit.Draw.Text_Command_Vectors.Vector;
+
+      procedure Add (Name : String; Folder : Boolean := False) is
+      begin
+         Results.Append
+           (Search.Types.Search_Result'
+              (Id           => Natural (Results.Length) + 1,
+               Root         => To_Unbounded_String ("."),
+               Path         => To_Unbounded_String ("./docs/" & Name),
+               Name         => To_Unbounded_String (Name),
+               Size         => 1,
+               Is_Directory => Folder,
+               Match_Count  => 1,
+               Matches      => <>,
+               Freshness    => Search.Types.Fresh,
+               Revision     => 1,
+               Diagnostics  => <>));
+      end Add;
+
+      function Shows (Text : String) return Boolean is
+        (for some Command of Texts => Command.Text = Text);
+   begin
+      Assert (Search_GUI.Status_Text ("", 0) = Search.Messages.Text ("status.hint"),
+              "with nothing typed the line says what to do");
+      Assert (Search_GUI.Status_Text ("x", 0) = Search.Messages.Text ("status.none"),
+              "a query that finds nothing says so");
+      Assert (Search_GUI.Status_Text ("x", 1) = Search.Messages.Text ("status.one"), "one result is counted");
+      Assert (Search_GUI.Status_Text ("x", 12) = "12 " & Search.Messages.Text ("status.many"),
+              "several results are counted");
+
+      Add ("report.zip");
+      Add ("reports", Folder => True);
+      declare
+         Rows  : constant Search_GUI.Row_Vectors.Vector := Search_GUI.To_Rows (Results);
+         Items : constant Guikit.Item_Grid.Layout_Item_Vectors.Vector := Search_GUI.To_Grid_Items (Rows);
+         Cells : constant Guikit.Item_Grid.Item_Layout_Vectors.Vector := Search_GUI.Result_Cells (Layout, Items, 26);
+         Seen_Yellow, Seen_Folder : Boolean := False;
+      begin
+         Assert (Search_GUI.Folder_Of (Rows (1)) = "./docs", "a result's folder is its path without its name");
+         Assert (Cells (1).Name_X >= Cells (1).Icon_X + Cells (1).Icon_Size,
+                 "a row's name starts after its icon");
+         Search_GUI.Draw_Frame (Rects, Tris, Texts, Layout, "report", Rows, Items, Cells, 1, 26);
+         Assert (Shows ("report"), "the query is drawn in the field");
+         Assert (Shows ("2 " & Search.Messages.Text ("status.many")), "the status line counts the results");
+         Assert (Shows ("report.zip") and then Shows ("reports"), "each result's name is drawn");
+         Assert (Shows ("./docs"), "and the folder it lies in");
+         for R of Rects loop
+            Seen_Yellow := Seen_Yellow or else R.Color = Guikit.Draw.Accent_Yellow_Color;
+            Seen_Folder := Seen_Folder or else R.Color = Guikit.Draw.Icon_Folder_Color;
+         end loop;
+         Assert (Seen_Yellow, "an archive among the results has an archive's icon");
+         Assert (Seen_Folder, "a folder among them has a folder's");
+         Assert (not Tris.Is_Empty, "the icons' corners are drawn");
+
+         Rects.Clear;
+         Tris.Clear;
+         Texts.Clear;
+         Search_GUI.Draw_Frame
+           (Rects, Tris, Texts, Layout, "", Search_GUI.Row_Vectors.Empty_Vector,
+            Guikit.Item_Grid.Layout_Item_Vectors.Empty_Vector,
+            Guikit.Item_Grid.Item_Layout_Vectors.Empty_Vector, 0, 26);
+         Assert (Shows (Search.Messages.Text ("field.placeholder")), "an empty field shows its placeholder");
+         Assert (Shows (Search.Messages.Text ("status.hint")), "and the line under it says what to do");
+      end;
+   end Test_Draw_Frame;
+
    --  A frame as a screen reader gets it: the window, the focused query
    --  field, and a list of the results, the highlighted one selected; and a
    --  request on a result highlights it.
@@ -141,6 +216,8 @@ package body Search_Tests.Gui_Tests is
       use AUnit.Test_Cases.Registration;
    begin
       Register_Routine (T, Test_Rows_And_Info'Access, "rows and info panel");
+      Register_Routine
+        (T, Test_Draw_Frame'Access, "a frame shows a status line, icons and each result's folder");
       Register_Routine
         (T, Test_Accessibility'Access,
          "a frame reads as a focused query field and a list of the results, the highlighted one selected");

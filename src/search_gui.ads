@@ -38,6 +38,7 @@ package Search_GUI is
       Path         : UString;
       Match_Count  : Natural := 0;
       Freshness    : Search.Types.Freshness_State := Search.Types.Fresh;
+      Is_Directory : Boolean := False;
    end record;
 
    package Row_Vectors is new Ada.Containers.Vectors
@@ -85,6 +86,47 @@ package Search_GUI is
       Items       : Guikit.Item_Grid.Layout_Item_Vectors.Vector;
       Line_Height : Positive)
       return Guikit.Item_Grid.Item_Layout_Vectors.Vector;
+
+   --  The line between the query field and the results: what to do while
+   --  nothing is typed, that nothing was found, or how many were.
+   --
+   --  @param Query The query typed.
+   --  @param Count How many results there are.
+   --  @return The line, in the catalogue's words.
+   function Status_Text (Query : String; Count : Natural) return String;
+
+   --  Where a result lies: its path without its own name, so two files of
+   --  one name are told apart.
+   --
+   --  @param Row The result.
+   --  @return The folder's path, or "" when the path names no folder.
+   function Folder_Of (Row : Result_Row) return String;
+
+   --  Draw a frame: the query field with what is typed (or its placeholder),
+   --  its focus ring and caret; the status line; and each result row with
+   --  the icon of its kind, its name and, after it, the folder it lies in.
+   --
+   --  @param Rects Receives the frame's rectangles.
+   --  @param Tris Receives the icons' triangles.
+   --  @param Texts Receives the frame's text.
+   --  @param Layout The window's layout.
+   --  @param Query The query typed.
+   --  @param Rows The result rows.
+   --  @param Grid_Items The rows' grid items (To_Grid_Items).
+   --  @param Cells The rows' cells (Result_Cells).
+   --  @param Selected The highlighted row, 0 for none.
+   --  @param Line_Height The text line height in pixels.
+   procedure Draw_Frame
+     (Rects       : in out Guikit.Draw.Rectangle_Command_Vectors.Vector;
+      Tris        : in out Guikit.Draw.Triangle_Command_Vectors.Vector;
+      Texts       : in out Guikit.Draw.Text_Command_Vectors.Vector;
+      Layout      : Frame_Layout;
+      Query       : String;
+      Rows        : Row_Vectors.Vector;
+      Grid_Items  : Guikit.Item_Grid.Layout_Item_Vectors.Vector;
+      Cells       : Guikit.Item_Grid.Item_Layout_Vectors.Vector;
+      Selected    : Natural;
+      Line_Height : Positive);
 
    --  What a frame shows a screen reader: the window, named as the
    --  application; the query field, which holds the keyboard, read as the
