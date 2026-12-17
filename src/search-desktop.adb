@@ -228,7 +228,7 @@ procedure Search.Desktop is
                         else Guikit.Item_Grid.Alternate),
                      Selection_Color => Guikit.Draw.Selection_Color,
                      Hover_Color     => Guikit.Draw.Hover_Color,
-                     Border_Color    => Guikit.Draw.Border_Color,
+                     Selected_Color  => Guikit.Draw.Selected_Item_Color,
                      Alternate_Color => Guikit.Draw.Alternate_Row_Color);
                   Guikit.Item_Grid.Draw_Fitted_Text
                     (Text_Commands => Texts,
