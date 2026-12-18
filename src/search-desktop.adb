@@ -52,6 +52,12 @@ procedure Search.Desktop is
    --  window stops re-presenting the same frame.
    type Search_Window is new Guikit.Input.Pending.Pending_Window with null record;
 
+   --  Draw the window when the window system asks for it. A resize by
+   --  dragging runs inside the wait for events on Windows and macOS, so the
+   --  loop draws nothing until the drag ends and the system stretches the
+   --  last frame meanwhile; drawing here keeps the content at its size.
+   overriding procedure Refresh (Object : not null access Search_Window);
+
    type Window_Access is access all Search_Window;
 
    function As_Window (Handle : Window_Access) return Glfw.Windows.Window_Reference is
@@ -100,6 +106,9 @@ procedure Search.Desktop is
    Last_Frame_H : Glfw.Size := 0;
    --  Escape was pressed: the loop ends.
    Quit         : Boolean := False;
+   --  Whether the loop is inside its wait for events: the only time
+   --  Refresh may draw.
+   Waiting      : Boolean := False;
    --  The result rows' cells as the last frame laid them out, for the
    --  screen reader's requests.
    Last_Cells   : Guikit.Item_Grid.Item_Layout_Vectors.Vector;
@@ -221,6 +230,21 @@ procedure Search.Desktop is
    --  The screen reader's side of one pass of the main loop: answer its
    --  queries, say whether the window has the keyboard, and carry out each
    --  request as a click on its node: a result row is highlighted.
+   overriding procedure Refresh (Object : not null access Search_Window) is
+      pragma Unreferenced (Object);
+   begin
+      if not Waiting then
+         return;
+      end if;
+      --  Not re-entered: drawing may itself pump the window system.
+      Waiting := False;
+      Draw_Frame (Handle, Vulkan, Text);
+      Waiting := True;
+   exception
+      when others =>
+         Waiting := True;
+   end Refresh;
+
    procedure Serve_Screen_Reader (Win : Window_Access) is
       Window : Guikit.Accessibility.Window_Id;
       Item   : A11y.Hosts.Request;
@@ -326,6 +350,7 @@ begin
    Search.Window_Icon.Set (As_Window (Handle));
    Glfw.Windows.Enable_Callback (As_Window (Handle), Glfw.Windows.Callbacks.Char);
    Glfw.Windows.Enable_Callback (As_Window (Handle), Glfw.Windows.Callbacks.Key);
+   Glfw.Windows.Enable_Callback (As_Window (Handle), Glfw.Windows.Callbacks.Refresh);
    Glfw.Windows.Show (As_Window (Handle));
 
    --  The screen reader's session, answered at the window itself where the
@@ -353,8 +378,10 @@ begin
    --  so a long block would keep it waiting. An unchanged frame is not
    --  drawn, so an idle window still costs next to nothing.
    while not Glfw.Windows.Should_Close (As_Window (Handle)) loop
+      Waiting := True;
       Guikit.Vulkan.Wait_For_Events (0.016);
       Guikit.Vulkan.Poll_Events;
+      Waiting := False;
       Serve_Screen_Reader (Handle);
 
       --  The input in the order it came: a Backspace typed between two
