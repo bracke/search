@@ -349,10 +349,22 @@ jobs:
           export VK_LOADER_DEBUG=error,warn
           if [ "$RUNNER_OS" = "Windows" ]; then
             export PATH="/c/msys64/mingw64/bin:$PATH"
-            /c/msys64/usr/bin/pacman -S --noconfirm --needed --disable-download-timeout \
+            # MSYS2 packages mesa (lavapipe) for its UCRT environment only,
+            # since December 2026; the older MINGW64 one is tried first for a
+            # runner image that still has it. The driver is its own DLL with
+            # its own runtime, so it loads into this build either way; its
+            # folder goes last on PATH, for the DLLs it needs and no others.
+            /c/msys64/usr/bin/pacman -Sy --noconfirm --needed --disable-download-timeout \
               mingw-w64-x86_64-mesa \
+              || /c/msys64/usr/bin/pacman -S --noconfirm --needed --disable-download-timeout \
+                   mingw-w64-ucrt-x86_64-mesa \
               || echo "::warning::could not install MSYS2 mesa"
             icd="$(ls /c/msys64/mingw64/share/vulkan/icd.d/*lvp*.json 2>/dev/null | head -1)"
+            if [ -z "$icd" ]; then
+              icd="$(ls /c/msys64/ucrt64/share/vulkan/icd.d/*lvp*.json 2>/dev/null | head -1)"
+              export PATH="$PATH:/c/msys64/ucrt64/bin"
+            fi
+            echo "lavapipe manifest: ${icd:-<none>}"
             if [ -n "$icd" ]; then
               export VK_ICD_FILENAMES="$(cygpath -w "$icd")"
               reg add 'HKLM\SOFTWARE\Khronos\Vulkan\Drivers' //v "$(cygpath -w "$icd")" //t REG_DWORD //d 0 //f \
