@@ -113,7 +113,7 @@ jobs:
           clone_at awklib 648bd7466e3b36112027c2116326b146224b2e21
           # imagelib draws search-desktop's window icon and the packages' icons.
           clone_at imagelib 16c8790712b80791933fd35c95baea2fe5235ccc
-          clone_at jpeglib e3d6dbbed6d45b9a0328e9d40a33081fb6baa409
+          clone_at jpeglib a638a0b0fa05e24722929de71c52635f0bdd1e12
           clone_at giflib 7dd79761a619c719c89c622e2d913cd95ddd8231
 
       # What project_tools' checkout-ada-siblings action did besides cloning
