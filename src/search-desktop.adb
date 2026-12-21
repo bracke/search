@@ -6,6 +6,8 @@ with A11y.Hosts;
 
 with Glfw;
 with Glfw.Input.Keys;
+with Glfw.Input.Keys.Codes;
+with Glfw.Input.Mouse;
 with Glfw.Windows;
 with Glfw.Windows.Full_Screen;
 with Glfw.Windows.Native;
@@ -16,9 +18,12 @@ with Guikit.Display_Scale;
 with Guikit.Draw;
 with Guikit.Error_Log;
 with Guikit.File_Icons;
+with Guikit.Font_Setting;
 with Guikit.Input.Pending;
 with Guikit.Item_Grid;
 with Guikit.Layout;
+with Guikit.Settings_File;
+with Guikit.Settings_Panel;
 with Guikit.Startup_Report;
 with Guikit.Text;
 with Guikit.Utf8;
@@ -168,6 +173,88 @@ procedure Search.Desktop is
    end Run_Search;
 
    --  Render one frame: the query field with its text, then the result list.
+   --  The settings window: Ctrl+comma shows it in place of the results, and
+   --  again goes back, as Escape and its close button do.
+   Font_Choice   : Unbounded_String :=
+     To_Unbounded_String (Guikit.Settings_File.Value ("search", Guikit.Font_Setting.Key));
+   Settings_Open : Boolean := False;
+   Panel         : Guikit.Settings_Panel.Panel;
+
+   --  Fill the settings panel from the settings, keeping its focus.
+   procedure Fill_Settings_Panel is
+      Fields : Guikit.Settings_Panel.Field_Vectors.Vector;
+      Focus  : constant String := Guikit.Settings_Panel.Focused_Key (Panel);
+   begin
+      Guikit.Settings_Panel.Set_Configuration
+        (Panel,
+         (Line_Height     => Line_Height,
+          Title           => To_Unbounded_String (Search.Messages.Text ("settings.title")),
+          Status          => To_Unbounded_String (""),
+          Status_Is_Error => False,
+          Switch_Tooltip  => To_Unbounded_String (""),
+          Close_Label     => To_Unbounded_String (Search.Messages.Text ("settings.close")),
+          Bare            => False));
+      Fields.Append
+        (Guikit.Settings_Panel.Field'
+           (Key    => To_Unbounded_String ("appearance"),
+            Label  => To_Unbounded_String (Search.Messages.Text ("settings.section.appearance")),
+            Kind   => Guikit.Settings_Panel.Section,
+            others => <>));
+      Fields.Append
+        (Guikit.Font_Setting.Field
+           (Chosen    => To_String (Font_Choice),
+            Label     => Search.Messages.Text ("settings.font"),
+            Automatic => Search.Messages.Text ("settings.font.automatic"),
+            Help      => Search.Messages.Text ("settings.help.font")));
+      Guikit.Settings_Panel.Set_Fields (Panel, Fields);
+      for Step in 1 .. Natural (Fields.Length) loop
+         exit when Focus = "" or else Guikit.Settings_Panel.Focused_Key (Panel) = Focus;
+         Guikit.Settings_Panel.Move_Focus (Panel, 1);
+      end loop;
+   end Fill_Settings_Panel;
+
+   --  Load the fonts: the chosen one when it loads, else guikit's chain
+   --  (Guikit.Fonts) in the host's font folders (Search.Fonts). False when
+   --  there is no font to draw text with.
+   function Load_Fonts return Boolean is
+      Primary : constant String := Guikit.Font_Setting.Font_For (To_String (Font_Choice), Search.Fonts.Primary);
+   begin
+      if Primary = "" then
+         return False;
+      end if;
+      Ignore_Ts :=
+        Guikit.Text.Initialize
+          (Text, Primary, Search.Fonts.Fallbacks,
+           --  Sized from the line height, as files does: the font at four
+           --  fifths of it, the cell at the advance guikit's widgets measure
+           --  labels and carets with.
+           Pixel_Size   => Line_Height * 4 / 5,
+           Cell_Width   => Guikit.Layout.Caret_Advance_Width (Line_Height),
+           Cell_Height  => Line_Height,
+           Atlas_Width  => 1024,
+           Atlas_Height => 1024);
+      return True;
+   end Load_Fonts;
+
+   --  Carry out the settings panel's change: saved at once, and a new font
+   --  loaded, so the window shows it straight away.
+   procedure Apply_Settings_Change is
+      use type Guikit.Settings_Panel.Change_Kind;
+      Change : constant Guikit.Settings_Panel.Change := Guikit.Settings_Panel.Take_Change (Panel);
+   begin
+      if Change.Kind /= Guikit.Settings_Panel.Value_Changed then
+         return;
+      end if;
+      if To_String (Change.Key) = Guikit.Font_Setting.Key then
+         Font_Choice := Change.Value;
+         Guikit.Settings_File.Set ("search", Guikit.Font_Setting.Key, To_String (Font_Choice));
+         if not Load_Fonts then
+            Guikit.Error_Log.Write (Search.Messages.Text ("log.no_font"));
+         end if;
+      end if;
+      Fill_Settings_Panel;
+   end Apply_Settings_Change;
+
    procedure Draw_Frame
      (Win : Window_Access;
       Vk  : in out Guikit.Vulkan.Vulkan_Renderer;
@@ -198,17 +285,37 @@ procedure Search.Desktop is
            (Width => W, Height => H, Line_Height => Line_Height, others => 0);
          Glyphs  : Guikit.Draw.Text_Render_Result;
          Batch   : Guikit.Vulkan.Submission_Batch;
+         --  The settings panel's nodes, when it is shown.
+         Panel_Nodes : Guikit.Draw.Accessibility_Node_Vectors.Vector;
       begin
-         --  The query field, the status line and the result rows.
-         Last_Cells := Search_GUI.Result_Cells (Layout, Grid_Items, Line_Height);
-         Search_GUI.Draw_Frame
-           (Rects, Tris, Texts, Layout, Query_Str, Rows, Grid_Items, Last_Cells, Selected, Line_Height);
+         if Settings_Open then
+            Guikit.Settings_Panel.Build_Frame
+              (P             => Panel,
+               Region_X      => 0,
+               Region_Y      => 0,
+               Region_Width  => W,
+               Region_Height => H,
+               Clip_Width    => W,
+               Clip_Height   => H,
+               Focused       => True,
+               Hover_X       => -1,
+               Hover_Y       => -1,
+               Rectangles    => Rects,
+               Text          => Texts,
+               Accessibility => Panel_Nodes);
+         else
+            --  The query field, the status line and the result rows.
+            Last_Cells := Search_GUI.Result_Cells (Layout, Grid_Items, Line_Height);
+            Search_GUI.Draw_Frame
+              (Rects, Tris, Texts, Layout, Query_Str, Rows, Grid_Items, Last_Cells, Selected, Line_Height);
+         end if;
 
          --  What the frame shows, for the screen reader, in framebuffer pixels.
          declare
             Ratio : constant Float := Pixel_Ratio (Win);
             Nodes : Guikit.Draw.Accessibility_Node_Vectors.Vector :=
-              Search_GUI.Accessibility_Nodes (Layout, Query_Str, Rows, Last_Cells, Selected);
+              (if Settings_Open then Panel_Nodes
+               else Search_GUI.Accessibility_Nodes (Layout, Query_Str, Rows, Last_Cells, Selected));
          begin
             for Node of Nodes loop
                Node.X := Scaled (Node.X, Ratio);
@@ -325,27 +432,12 @@ begin
    --  (Search.Fonts). With no font there is nothing to draw text with: say so
    --  and fail, rather than vanish -- a --smoke run that exits 0 here would
    --  pass without rendering anything.
-   declare
-      Primary : constant String := Search.Fonts.Primary;
-   begin
-      if Primary = "" then
-         Ada.Text_IO.Put_Line (Ada.Text_IO.Standard_Error, Search.Messages.Text ("error.no_font"));
-         Guikit.Error_Log.Write (Search.Messages.Text ("log.no_font"));
-         Ada.Command_Line.Set_Exit_Status (Ada.Command_Line.Failure);
-         return;
-      end if;
-      Ignore_Ts :=
-        Guikit.Text.Initialize
-          (Text, Primary, Search.Fonts.Fallbacks,
-           --  Sized from the line height, as files does: the font at four
-           --  fifths of it, the cell at the advance guikit's widgets measure
-           --  labels and carets with.
-           Pixel_Size   => Line_Height * 4 / 5,
-           Cell_Width   => Guikit.Layout.Caret_Advance_Width (Line_Height),
-           Cell_Height  => Line_Height,
-           Atlas_Width  => 1024,
-           Atlas_Height => 1024);
-   end;
+   if not Load_Fonts then
+      Ada.Text_IO.Put_Line (Ada.Text_IO.Standard_Error, Search.Messages.Text ("error.no_font"));
+      Guikit.Error_Log.Write (Search.Messages.Text ("log.no_font"));
+      Ada.Command_Line.Set_Exit_Status (Ada.Command_Line.Failure);
+      return;
+   end if;
 
    --  Create the window.
    Glfw.Init;
@@ -393,6 +485,7 @@ begin
       --  typed before it.
       declare
          use type Glfw.Input.Keys.Key;
+         use type Glfw.Input.Mouse.Button;
          use type Guikit.Input.Pending.Event_Kind;
          Item  : Guikit.Input.Pending.Event;
          Taken : Boolean;
@@ -401,9 +494,54 @@ begin
             Handle.Take (Item, Taken);
             exit when not Taken;
             if Item.Kind = Guikit.Input.Pending.Character_Input then
-               Append (Query, Guikit.Utf8.Encode (Item.Code));
+               if not Settings_Open then
+                  Append (Query, Guikit.Utf8.Encode (Item.Code));
+               end if;
+            elsif Settings_Open and then Item.Kind = Guikit.Input.Pending.Scroll_Input then
+               Guikit.Settings_Panel.Scroll (Panel, -Item.Notches);
+            elsif Settings_Open and then Item.Kind = Guikit.Input.Pending.Button_Input then
+               if Item.Button = Glfw.Input.Mouse.Left_Button and then Item.Pressed then
+                  declare
+                     Window_W, Window_H : Glfw.Size;
+                     X : constant Integer := Integer (Glfw.Input.Mouse.Coordinate'Truncation (Item.X));
+                     Y : constant Integer := Integer (Glfw.Input.Mouse.Coordinate'Truncation (Item.Y));
+                  begin
+                     Glfw.Windows.Get_Size (As_Window (Handle), Window_W, Window_H);
+                     declare
+                        Close : constant Guikit.Layout.Close_Button_Layout :=
+                          Guikit.Layout.Panel_Close_Button
+                            (0, 0, Natural (Window_W), Natural (Window_H), Line_Height);
+                     begin
+                        if Close.Visible
+                          and then X in Close.X .. Close.X + Close.Width
+                          and then Y in Close.Y .. Close.Y + Close.Height
+                        then
+                           Settings_Open := False;
+                        elsif Guikit.Settings_Panel.Click (Panel, X, Y) then
+                           Apply_Settings_Change;
+                        end if;
+                     end;
+                  end;
+               end if;
             elsif Item.Kind = Guikit.Input.Pending.Key_Input then
-               if Item.Key = Glfw.Input.Keys.F11
+               if Item.Key = Glfw.Input.Keys.Comma and then Item.Modifiers.Control
+                 and then not (Item.Modifiers.Shift or else Item.Modifiers.Alt or else Item.Modifiers.Super)
+               then
+                  --  Ctrl+comma shows the settings, and again the results.
+                  Settings_Open := not Settings_Open;
+                  if Settings_Open then
+                     Fill_Settings_Panel;
+                  end if;
+               elsif Settings_Open and then Item.Key /= Glfw.Input.Keys.F11 then
+                  if Item.Key = Glfw.Input.Keys.Escape then
+                     Settings_Open := False;
+                  elsif Guikit.Settings_Panel.Handle_Key
+                    (Panel, Glfw.Input.Keys.Codes.To_Key_Code (Item.Key),
+                     Glfw.Input.Keys.Codes.To_Modifiers (Item.Modifiers))
+                  then
+                     Apply_Settings_Change;
+                  end if;
+               elsif Item.Key = Glfw.Input.Keys.F11
                  and then not (Item.Modifiers.Shift or else Item.Modifiers.Control
                                or else Item.Modifiers.Alt or else Item.Modifiers.Super)
                then
