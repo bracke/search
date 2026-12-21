@@ -93,18 +93,18 @@ jobs:
           }
           clone_at project_tools f52d6857c2fb7da97329105a1d34769b1e479d25
           clone_at i18n 21d4d191f1d90a16248b71dfc54b4384502cf658
-          clone_at messages 23a25ad82d56797fb12465698995e39b67219063
+          clone_at messages 6d092f9590c6b0cb0d7704ce20c33b3ac76b8d14
           clone_at humanize 60c99ebd3d4080e92b8455fba47adc9c50f19fc3
-          clone_at textrender cf5f4ee1d752e235c55f28d217fc7dc71c716804
-          clone_at guikit 0103028fad63e3b58d5c2809654aadba72454e65
+          clone_at textrender d59165ce9717f9fec090cfd794e8394f94b75276
+          clone_at guikit fcc40efb552dc6bef77c61f5e15c0b3a09864332
           # The a11y crate (repository a11ykit), pinned by alire.toml: guikit
           # publishes its frames to the screen reader through it.
           clone_at a11ykit 672e18b2628217574298bb9f086d9dbaf3afe22d
-          clone_at hostkit 799a598fb460d643a8c82473817125355794d38f
-          clone_at zlib e2a66961dc1ebb9d90433160a43f78f52f8db9e1
+          clone_at hostkit c614f1349b281339ff1e03a34110aa87c725ddea
+          clone_at zlib 05c623af59fab193e552496f0bffb1df36e34b3c
           clone_at cryptolib 2e5c415f65fd49c2a496c97813740fa9b83e02fa
           clone_at versionlib 60ee39444eb3c13d435232f3f15ec10b0c735009
-          clone_at regexp f660333a314f3c610bb255478ac86656e2fd0c4c
+          clone_at regexp dd03e51f57db0c639f07ec55b15554b95eae17e5
           clone_at httpclient 4a6847ee9ba01888d945bb77274cbf5bb536cd13
           clone_at sshlib 4c9cc984f1bd1ce9d54b79f347df32fba7dba1fc
           clone_at ssllib b1637fa14a30ab60b7ef6800533a88aed5a549bf
@@ -112,8 +112,8 @@ jobs:
           clone_at tarlib 1a6f22ae04e89a2e634d00f283527d337e3d3b1b
           clone_at awklib 648bd7466e3b36112027c2116326b146224b2e21
           # imagelib draws search-desktop's window icon and the packages' icons.
-          clone_at imagelib 16c8790712b80791933fd35c95baea2fe5235ccc
-          clone_at jpeglib a638a0b0fa05e24722929de71c52635f0bdd1e12
+          clone_at imagelib 093a9905ebf4715c667a6170952cfbd8c7c768c5
+          clone_at jpeglib 9d80be43fdd5348f83acfa5433b8f545744c119b
           clone_at giflib 7dd79761a619c719c89c622e2d913cd95ddd8231
 
       # What project_tools' checkout-ada-siblings action did besides cloning

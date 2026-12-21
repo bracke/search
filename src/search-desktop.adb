@@ -7,6 +7,7 @@ with A11y.Hosts;
 with Glfw;
 with Glfw.Input.Keys;
 with Glfw.Windows;
+with Glfw.Windows.Full_Screen;
 with Glfw.Windows.Native;
 
 with Guikit.Accessibility;
@@ -50,7 +51,10 @@ procedure Search.Desktop is
    --  an exception unwinding into GLFW's C code. Its dirty flag starts set so
    --  the first frame draws; the loop redraws only when it is set, so an idle
    --  window stops re-presenting the same frame.
-   type Search_Window is new Guikit.Input.Pending.Pending_Window with null record;
+   type Search_Window is new Guikit.Input.Pending.Pending_Window with record
+      --  Where the window was before F11 made it full screen.
+      Windowed : Glfw.Windows.Full_Screen.Windowed_Place;
+   end record;
 
    --  Draw the window when the window system asks for it. A resize by
    --  dragging runs inside the wait for events on Windows and macOS, so the
@@ -399,7 +403,19 @@ begin
             if Item.Kind = Guikit.Input.Pending.Character_Input then
                Append (Query, Guikit.Utf8.Encode (Item.Code));
             elsif Item.Kind = Guikit.Input.Pending.Key_Input then
-               if Item.Key = Glfw.Input.Keys.Escape then
+               if Item.Key = Glfw.Input.Keys.F11
+                 and then not (Item.Modifiers.Shift or else Item.Modifiers.Control
+                               or else Item.Modifiers.Alt or else Item.Modifiers.Super)
+               then
+                  --  F11 shows the window over the whole screen, and again brings it back.
+                  if not Item.Repeat then
+                     if Glfw.Windows.Full_Screen.Is_Full_Screen (As_Window (Handle)) then
+                        Glfw.Windows.Full_Screen.Leave (As_Window (Handle), Handle.Windowed);
+                     else
+                        Glfw.Windows.Full_Screen.Enter (As_Window (Handle), Handle.Windowed);
+                     end if;
+                  end if;
+               elsif Item.Key = Glfw.Input.Keys.Escape then
                   Quit := True;
                elsif Item.Key = Glfw.Input.Keys.Enter or else Item.Key = Glfw.Input.Keys.Numpad_Enter then
                   Run_Search;
