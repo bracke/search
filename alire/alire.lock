@@ -56,6 +56,15 @@ website = "https://github.com/the-dark-factory/vulkan-ada"
 commit = "d3fac5d7df41b91c5a989edf1f55b6a1162b90ad"
 url = "git+https://github.com/the-dark-factory/vulkan-ada.git"
 [[solution.state]]
+crate = "difflib"
+fulfilment = "linked"
+pinned = false
+transitivity = "direct"
+versions = "~0.1.0-dev"
+[solution.state.link]
+lockfiled = true
+path = "../difflib"
+[[solution.state]]
 crate = "giflib"
 fulfilment = "linked"
 pinned = false

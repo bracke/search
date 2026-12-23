@@ -298,8 +298,9 @@ procedure Search.Desktop is
                Clip_Width    => W,
                Clip_Height   => H,
                Focused       => True,
-               Hover_X       => -1,
-               Hover_Y       => -1,
+               --  In window pixels, as the frame is laid out.
+               Hover_X       => Win.Mouse_X,
+               Hover_Y       => Win.Mouse_Y,
                Rectangles    => Rects,
                Text          => Texts,
                Accessibility => Panel_Nodes);
@@ -380,8 +381,15 @@ procedure Search.Desktop is
                     Width  => Scaled (Box.Width, Back),
                     Height => Scaled (Box.Height, Back),
                     others => <>));
-            Row := Search_GUI.Requested_Row (Last_Cells, Local);
-            if Row in 1 .. Natural (Rows.Length) then
+            Row := (if Settings_Open then 0 else Search_GUI.Requested_Row (Last_Cells, Local));
+            if Settings_Open then
+               if Guikit.Settings_Panel.Click
+                 (Panel, Guikit.Accessibility.Centre_X (Local), Guikit.Accessibility.Centre_Y (Local))
+               then
+                  Apply_Settings_Change;
+                  Win.Mark_Dirty;
+               end if;
+            elsif Row in 1 .. Natural (Rows.Length) then
                Selected := Row;
                Win.Mark_Dirty;
             end if;
@@ -447,6 +455,11 @@ begin
    Glfw.Windows.Enable_Callback (As_Window (Handle), Glfw.Windows.Callbacks.Char);
    Glfw.Windows.Enable_Callback (As_Window (Handle), Glfw.Windows.Callbacks.Key);
    Glfw.Windows.Enable_Callback (As_Window (Handle), Glfw.Windows.Callbacks.Refresh);
+   --  The settings take the mouse; leaving the window clears the hover.
+   Glfw.Windows.Enable_Callback (As_Window (Handle), Glfw.Windows.Callbacks.Mouse_Button);
+   Glfw.Windows.Enable_Callback (As_Window (Handle), Glfw.Windows.Callbacks.Mouse_Position);
+   Glfw.Windows.Enable_Callback (As_Window (Handle), Glfw.Windows.Callbacks.Mouse_Scroll);
+   Glfw.Windows.Enable_Callback (As_Window (Handle), Glfw.Windows.Callbacks.Mouse_Enter);
    Glfw.Windows.Show (As_Window (Handle));
 
    --  The screen reader's session, answered at the window itself where the
@@ -494,7 +507,10 @@ begin
             Handle.Take (Item, Taken);
             exit when not Taken;
             if Item.Kind = Guikit.Input.Pending.Character_Input then
-               if not Settings_Open then
+               if Settings_Open then
+                  --  A letter for the font list, when it is open.
+                  Guikit.Settings_Panel.Type_Text (Panel, Guikit.Utf8.Encode (Item.Code));
+               else
                   Append (Query, Guikit.Utf8.Encode (Item.Code));
                end if;
             elsif Settings_Open and then Item.Kind = Guikit.Input.Pending.Scroll_Input then
@@ -512,7 +528,7 @@ begin
                           Guikit.Layout.Panel_Close_Button
                             (0, 0, Natural (Window_W), Natural (Window_H), Line_Height);
                      begin
-                        if Close.Visible
+                        if Close.Visible and then not Guikit.Settings_Panel.List_Is_Open (Panel)
                           and then X in Close.X .. Close.X + Close.Width
                           and then Y in Close.Y .. Close.Y + Close.Height
                         then
@@ -533,7 +549,7 @@ begin
                      Fill_Settings_Panel;
                   end if;
                elsif Settings_Open and then Item.Key /= Glfw.Input.Keys.F11 then
-                  if Item.Key = Glfw.Input.Keys.Escape then
+                  if Item.Key = Glfw.Input.Keys.Escape and then not Guikit.Settings_Panel.List_Is_Open (Panel) then
                      Settings_Open := False;
                   elsif Guikit.Settings_Panel.Handle_Key
                     (Panel, Glfw.Input.Keys.Codes.To_Key_Code (Item.Key),
