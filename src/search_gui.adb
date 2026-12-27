@@ -190,9 +190,7 @@ package body Search_GUI is
          X            => Layout.Field_X,
          Y            => Layout.Field_Y,
          Width        => Layout.Field_W,
-         Height       => Layout.Field_H,
-         Fill_Color   => Guikit.Draw.Input_Color,
-         Border_Color => Guikit.Draw.Border_Color);
+         Height       => Layout.Field_H);
       Texts.Append
         (Guikit.Draw.Text_Command'
            (X      =>
@@ -207,14 +205,12 @@ package body Search_GUI is
       --  The field always has the keyboard: its ring, and the caret after
       --  what is typed. The placeholder stands past the caret.
       Guikit.Widgets.Draw_Focus_Ring
-        (Rects, W, H, Layout.Field_X, Layout.Field_Y, Layout.Field_W, Layout.Field_H,
-         Guikit.Draw.Selection_Color);
+        (Rects, W, H, Layout.Field_X, Layout.Field_Y, Layout.Field_W, Layout.Field_H);
       Guikit.Widgets.Draw_Caret
         (Rects, W, H,
          Layout.Field_X + 8
          + Guikit.Utf8.Display_Units (Query) * Guikit.Layout.Caret_Advance_Width (Line_Height),
-         Layout.Field_Y + 6, Natural'Max (1, Guikit.Layout.Scaled (2, Line_Height)), Line_Height,
-         Guikit.Draw.Text_Color);
+         Layout.Field_Y + 6, Line_Height, Line_Height);
 
       --  Between the field and the results: what to do, or what was found.
       Texts.Append
@@ -241,11 +237,7 @@ package body Search_GUI is
                   Kind            =>
                     (if I = Selected then Guikit.Item_Grid.Selected
                      elsif I mod 2 = 0 then Guikit.Item_Grid.Alternate
-                     else Guikit.Item_Grid.No_Background),
-                  Selection_Color => Guikit.Draw.Selection_Color,
-                  Hover_Color     => Guikit.Draw.Hover_Color,
-                  Selected_Color  => Guikit.Draw.Selected_Item_Color,
-                  Alternate_Color => Guikit.Draw.Alternate_Row_Color);
+                     else Guikit.Item_Grid.No_Background));
                Guikit.Item_Grid.Draw_Fitted_Text
                  (Text_Commands => Texts,
                   Clip_Width    => W,
