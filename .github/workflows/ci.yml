@@ -91,31 +91,33 @@ jobs:
             echo "::error::could not fetch ${owner}/${name} at ${revision}"
             return 1
           }
-          clone_at project_tools 7cecd4c5e996ae3e53ae3947f5511d8aef7400cc
+          clone_at project_tools b7bb4959a917df20c225368083300d959900de0d
           clone_at i18n 220d6e5d8a1268fa3321baf5f0202a645b432086
           clone_at messages f668ce19fbd4a1264130585d5c9f340343d5f656
           clone_at humanize 60c99ebd3d4080e92b8455fba47adc9c50f19fc3
-          clone_at textrender b41fb5eea780a153e2fe2627dc3d7b44d0c14b87
-          clone_at guikit 5904abcb66962daba3000986d69f4fc7daa58714
+          clone_at textrender 744e70f74167f0bcaff1d3dd928bd18461804ca0
+          clone_at guikit b54ff780aa91381847f63e6180105194a37193b8
+          # guikit writes the joined and stacked scripts through shaping.
+          clone_at shaping 400097f2577878594de765406a394c0701a8ffec
           # The a11y crate (repository a11ykit), pinned by alire.toml: guikit
           # publishes its frames to the screen reader through it.
-          clone_at a11ykit ffcd8eb57f06dc948b91613fb071cb83dd949f05
-          clone_at hostkit bff87d6346dd55a6f1c84634bfe78377dc1088bd
-          clone_at zlib 64325f23003066d58eeddf2489ae7ba973ccf2e9
-          clone_at cryptolib 2e5c415f65fd49c2a496c97813740fa9b83e02fa
+          clone_at a11ykit 9846183a8245e30dc0e1fd4eea630ca9577b1234
+          clone_at hostkit 0f1dfe8683775074973ac15e15609ad0ad778364
+          clone_at zlib 0111d479d15cda0f344b8f61ef5adbd2d1e2d5d8
+          clone_at cryptolib cce3c24dd3e338008980a5f8b7536d454eb57cc5
           # versionlib compares files through difflib.
           clone_at difflib 75904018c90212337282336d2f2db0fb4ca17a7b
           clone_at versionlib fe847bb71561c8d43c8e5825d1b19ce4b571e3b7
-          clone_at regexp 1925917d84e16a7a8890df8a1668b45c69a2ac55
-          clone_at httpclient 0d453b63b55467fe3de42269fadbb8e3e6354d1c
-          clone_at sshlib 4c9cc984f1bd1ce9d54b79f347df32fba7dba1fc
+          clone_at regexp da252cface76b32991eb4bb7f0f8c82aa65192e6
+          clone_at httpclient f18937757194b441d92f50cdd2e4c609b57c0741
+          clone_at sshlib 4ebcf0ac1fa03c86170e155e2d1c1e6b500cd644
           clone_at ssllib d710181622c34124b637be6a44aa2d39bed3f57d
           clone_at truststores 90ce36a625ce8687685e0bf98ce279ee0f39c697
           clone_at tarlib 1a6f22ae04e89a2e634d00f283527d337e3d3b1b
           clone_at awklib 648bd7466e3b36112027c2116326b146224b2e21
           # imagelib draws search-desktop's window icon and the packages' icons.
           clone_at imagelib b327a26d4fe10f7bb74295f3708f525a6e5b5c49
-          clone_at jpeglib e66fcfc309d47e63cf882f4d2f4b338e8e54d6dd
+          clone_at jpeglib 18a807ba1b4d5f54e69f68e02932c13adedb6ea2
           clone_at giflib 5e32483138acb54cfe2c1e54c01e698ef38d8ff3
 
       # What project_tools' checkout-ada-siblings action did besides cloning
