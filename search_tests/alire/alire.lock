@@ -398,6 +398,15 @@ versions = "*"
 lockfiled = true
 path = ".."
 [[solution.state]]
+crate = "shaping"
+fulfilment = "linked"
+pinned = false
+transitivity = "direct"
+versions = "~0.1.0-dev"
+[solution.state.link]
+lockfiled = true
+path = "../../shaping"
+[[solution.state]]
 crate = "ssh_lib"
 fulfilment = "linked"
 pinned = false
@@ -529,7 +538,7 @@ crate = "zlib"
 fulfilment = "linked"
 pinned = false
 transitivity = "direct"
-versions = "~0.1.0"
+versions = "~0.1.0-dev"
 [solution.state.link]
 lockfiled = true
 path = "../../zlib"

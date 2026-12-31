@@ -56,14 +56,23 @@ website = "https://github.com/the-dark-factory/vulkan-ada"
 commit = "d3fac5d7df41b91c5a989edf1f55b6a1162b90ad"
 url = "git+https://github.com/the-dark-factory/vulkan-ada.git"
 [[solution.state]]
-crate = "files"
+crate = "difflib"
 fulfilment = "linked"
 pinned = false
 transitivity = "direct"
 versions = "~0.1.0-dev"
 [solution.state.link]
 lockfiled = true
-path = "../../files"
+path = "../../difflib"
+[[solution.state]]
+crate = "giflib"
+fulfilment = "linked"
+pinned = false
+transitivity = "direct"
+versions = "~0.1.0-dev"
+[solution.state.link]
+lockfiled = true
+path = "../../giflib"
 [[solution.state]]
 crate = "gnat_native"
 fulfilment = "solved"
@@ -124,7 +133,7 @@ crate = "hostkit"
 fulfilment = "linked"
 pinned = false
 transitivity = "direct"
-versions = "~0.1.0-dev"
+versions = "~0.2.0-dev"
 [solution.state.link]
 lockfiled = true
 path = "../../hostkit"
@@ -141,8 +150,8 @@ path = "../../httpclient"
 crate = "humanize"
 fulfilment = "linked"
 pinned = false
-transitivity = "indirect"
-versions = "^0.5.0"
+transitivity = "direct"
+versions = "~0.5.0"
 [solution.state.link]
 lockfiled = true
 path = "../../humanize"
@@ -155,6 +164,24 @@ versions = "^1.1.0"
 [solution.state.link]
 lockfiled = true
 path = "../../i18n"
+[[solution.state]]
+crate = "imagelib"
+fulfilment = "linked"
+pinned = false
+transitivity = "direct"
+versions = "~0.1.0-dev"
+[solution.state.link]
+lockfiled = true
+path = "../../imagelib"
+[[solution.state]]
+crate = "jpeglib"
+fulfilment = "linked"
+pinned = false
+transitivity = "direct"
+versions = "~0.1.0-dev"
+[solution.state.link]
+lockfiled = true
+path = "../../jpeglib"
 [[solution.state]]
 crate = "libglfw3"
 fulfilment = "solved"
@@ -316,6 +343,15 @@ versions = "*"
 lockfiled = true
 path = ".."
 [[solution.state]]
+crate = "shaping"
+fulfilment = "linked"
+pinned = false
+transitivity = "direct"
+versions = "~0.1.0-dev"
+[solution.state.link]
+lockfiled = true
+path = "../../shaping"
+[[solution.state]]
 crate = "ssh_lib"
 fulfilment = "linked"
 pinned = false
@@ -338,7 +374,7 @@ crate = "textrender"
 fulfilment = "linked"
 pinned = false
 transitivity = "direct"
-versions = "^1.0.0"
+versions = "^1.1.0"
 [solution.state.link]
 lockfiled = true
 path = "../../textrender"
@@ -447,7 +483,7 @@ crate = "zlib"
 fulfilment = "linked"
 pinned = false
 transitivity = "direct"
-versions = "~0.1.0"
+versions = "~0.1.0-dev"
 [solution.state.link]
 lockfiled = true
 path = "../../zlib"
