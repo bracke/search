@@ -103,7 +103,7 @@ jobs:
           # publishes its frames to the screen reader through it.
           clone_at a11ykit 9846183a8245e30dc0e1fd4eea630ca9577b1234
           clone_at hostkit 0f1dfe8683775074973ac15e15609ad0ad778364
-          clone_at zlib 0111d479d15cda0f344b8f61ef5adbd2d1e2d5d8
+          clone_at zlib 01c085a878cebbde54970ebef88cd3e05176b601
           clone_at cryptolib cce3c24dd3e338008980a5f8b7536d454eb57cc5
           # versionlib compares files through difflib.
           clone_at difflib 75904018c90212337282336d2f2db0fb4ca17a7b
